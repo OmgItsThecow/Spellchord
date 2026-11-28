@@ -194,6 +194,20 @@ class _ProgressionTimelineState extends State<ProgressionTimeline> {
                       },
                     ),
                   ),
+                  if (!isBasic && progression.length > 1)
+                    ExplainedControl(
+                      controller: controller,
+                      explanation: strings.shuffleChordsTip,
+                      child: _ActionPill(
+                        icon: Icons.shuffle_rounded,
+                        label: strings.shuffleChordsLabel,
+                        accent: controller.visualizerMode ==
+                                VisualizerMode.piano
+                            ? AppDarkTheme.tonicColor
+                            : AppDarkTheme.pelicanPink,
+                        onTap: controller.shuffleProgression,
+                      ),
+                    ),
                   if (WindowsMidiDrag.isSupported)
                     ExplainedControl(
                       controller: controller,

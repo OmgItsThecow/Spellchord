@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
@@ -286,7 +287,7 @@ class ExplorerController extends ChangeNotifier {
     playSelectedChord(force: true);
 
     _progressionTimer = Timer.periodic(
-      const Duration(milliseconds: 950),
+      const Duration(milliseconds: 1650),
       (Timer timer) {
         if (!_isPlayingProgression ||
             _selectedChordIndex + 1 >= _progression.length) {
@@ -653,6 +654,39 @@ class ExplorerController extends ChangeNotifier {
     _progression.insert(newIndex, item);
     _activePresetName = null;
     _selectedChordIndex = newIndex;
+    _recompute();
+    notifyListeners();
+  }
+
+  /// Randomly reorders the chords in the active progression (Advanced Mode).
+  void shuffleProgression({math.Random? random}) {
+    if (_progression.length <= 1) {
+      return;
+    }
+    stopProgressionPlayback();
+    _pushUndoSnapshot();
+
+    final math.Random rng = random ?? math.Random();
+    final List<String> originalIds =
+        _progression.map((ChordSpec c) => c.id).toList(growable: false);
+
+    // Ensure the shuffled order actually differs from the previous order.
+    for (int attempt = 0; attempt < 6; attempt++) {
+      _progression.shuffle(rng);
+      bool changed = false;
+      for (int i = 0; i < _progression.length; i++) {
+        if (_progression[i].id != originalIds[i]) {
+          changed = true;
+          break;
+        }
+      }
+      if (changed) {
+        break;
+      }
+    }
+
+    _activePresetName = null;
+    _selectedChordIndex = 0;
     _recompute();
     notifyListeners();
   }

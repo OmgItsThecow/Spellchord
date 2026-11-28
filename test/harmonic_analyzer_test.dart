@@ -380,6 +380,20 @@ void main() {
       expect(controller.progression[0].seventh, SeventhQuality.dominant7);
       expect(controller.undo(), isTrue);
       expect(controller.progression[0].rootPc, 7); // Back to Gmaj7
+
+      // Shuffle progression preserves all chords, changes order, and supports undo
+      final List<String> beforeShuffle =
+          controller.progression.map((ChordSpec c) => c.id).toList();
+      controller.shuffleProgression();
+      final List<String> afterShuffle =
+          controller.progression.map((ChordSpec c) => c.id).toList();
+      expect(afterShuffle.toSet(), equals(beforeShuffle.toSet()));
+      expect(afterShuffle, isNot(equals(beforeShuffle)));
+      expect(controller.undo(), isTrue);
+      expect(
+        controller.progression.map((ChordSpec c) => c.id).toList(),
+        equals(beforeShuffle),
+      );
     });
   });
 

@@ -687,4 +687,12 @@ class AppStrings {
   String get dragChordMidiTip => isEs
       ? 'Haz clic y arrastra hacia Ableton Live (o cualquier DAW) para soltar este acorde como archivo .mid.'
       : 'Click and drag onto Ableton Live (or any DAW) to drop this chord as a .mid file.';
+
+  // --- Advanced Mode Shuffle ---
+
+  String get shuffleChordsLabel => isEs ? 'Mezclar' : 'Shuffle';
+
+  String get shuffleChordsTip => isEs
+      ? 'Intercambiar aleatoriamente el orden de los acordes en la progresión.'
+      : 'Randomly swap the positions of the chords in the progression.';
 }
