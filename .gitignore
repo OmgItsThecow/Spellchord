@@ -49,3 +49,8 @@ app.*.map.json
 
 # Packaged release distributions
 /dist/
+
+# Android release signing secrets
+android/key.properties
+*.jks
+*.keystore

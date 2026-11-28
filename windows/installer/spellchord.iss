@@ -2,7 +2,9 @@
 ; Build with: iscc windows\installer\spellchord.iss
 
 #define MyAppName "Spellchord"
-#define MyAppVersion "1.0.0"
+#ifndef MyAppVersion
+  #define MyAppVersion "1.0.0"
+#endif
 #define MyAppPublisher "SniffingWizard & OmgItsThecow"
 #define MyAppURL "https://github.com/OmgItsThecow/Spellchord"
 #define MyAppExeName "harmonic_explorer.exe"
