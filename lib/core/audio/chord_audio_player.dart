@@ -26,6 +26,7 @@ class ChordAudioPlayer {
   Future<void> playChord({
     required List<int> midiNotes,
     required SynthInstrument instrument,
+    bool arpeggio = false,
   }) async {
     if (_disposed || midiNotes.isEmpty || _isTestEnvironment) {
       return;
@@ -40,13 +41,15 @@ class ChordAudioPlayer {
     }
 
     final List<int> sorted = List<int>.from(midiNotes)..sort();
-    final String cacheKey = '${instrument.name}:${sorted.join(",")}';
+    final String cacheKey =
+        '${instrument.name}:${arpeggio ? "arp" : "chd"}:${sorted.join(",")}';
 
     Uint8List? wavBytes = _wavCache.remove(cacheKey);
     if (wavBytes == null) {
       wavBytes = ChordSynthesizer.synthesizeChordWav(
         midiNotes: sorted,
         instrument: instrument,
+        arpeggio: arpeggio,
       );
       if (_wavCache.length >= _maxCacheEntries) {
         _wavCache.remove(_wavCache.keys.first);

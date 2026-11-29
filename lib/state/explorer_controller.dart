@@ -61,6 +61,7 @@ class ExplorerController extends ChangeNotifier {
   final Map<int, int> _chordBeats = <int, int>{};
   int _bpm = 90;
   bool _loopPlayback = false;
+  bool _arpeggioMode = false;
   bool _leftHandedFretboard = false;
   bool _showRomanNumerals = true;
 
@@ -232,6 +233,7 @@ class ExplorerController extends ChangeNotifier {
         midiNotes: notes,
         instrument:
             isGuitar ? SynthInstrument.guitar : SynthInstrument.piano,
+        arpeggio: _arpeggioMode,
       ),
     );
   }
@@ -275,6 +277,7 @@ class ExplorerController extends ChangeNotifier {
 
   int get bpm => _bpm;
   bool get loopPlayback => _loopPlayback;
+  bool get arpeggioMode => _arpeggioMode;
   bool get leftHandedFretboard => _leftHandedFretboard;
   bool get showRomanNumerals => _showRomanNumerals;
 
@@ -289,6 +292,11 @@ class ExplorerController extends ChangeNotifier {
 
   void toggleLoopPlayback() {
     _loopPlayback = !_loopPlayback;
+    notifyListeners();
+  }
+
+  void toggleArpeggioMode() {
+    _arpeggioMode = !_arpeggioMode;
     notifyListeners();
   }
 

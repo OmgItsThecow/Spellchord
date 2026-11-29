@@ -32,29 +32,36 @@ class ChordSynthesizer {
     required List<int> midiNotes,
     required SynthInstrument instrument,
     Map<int, Float64List>? guitarSamples,
+    bool arpeggio = false,
   }) {
     if (midiNotes.isEmpty) {
       return encodeWavPcm16(Float64List(0), sampleRate);
     }
     final List<int> sorted = List<int>.from(midiNotes)..sort();
     final Float64List samples = instrument == SynthInstrument.piano
-        ? _synthesizePiano(sorted)
+        ? _synthesizePiano(sorted, arpeggio: arpeggio)
         : _synthesizeElectricGuitar(
             sorted,
             guitarSamples ?? GuitarSampleBank.instance.samples,
+            arpeggio: arpeggio,
           );
     return encodeWavPcm16(samples, sampleRate);
   }
 
-  static Float64List _synthesizePiano(List<int> notes) {
-    const double durationSec = 2.15;
+  static Float64List _synthesizePiano(
+    List<int> notes, {
+    bool arpeggio = false,
+  }) {
+    final double rollStepSec = arpeggio ? 0.185 : 0.009;
+    final double durationSec = arpeggio
+        ? math.max(2.15, (notes.length - 1) * rollStepSec + 1.45)
+        : 2.15;
     final int totalSamples = (sampleRate * durationSec).round();
     final Float64List dryMix = Float64List(totalSamples);
 
     // Warm felt / vintage electric piano harmonic profile.
     const List<double> harmonics = <double>[1.0, 0.36, 0.16, 0.07, 0.03];
     const int attackSamples = 264; // ~12 ms soft felt hammer attack
-    const double rollStepSec = 0.009; // Natural 9 ms finger roll across chord
     const int tailFadeSamples = 2205; // ~100 ms smooth fade-out
     final int lastIdx = math.max(1, notes.length - 1);
 
@@ -241,15 +248,19 @@ class ChordSynthesizer {
   /// lush chorus + subtle flanger, and a dark velvety reverb.
   static Float64List _synthesizeElectricGuitar(
     List<int> notes,
-    Map<int, Float64List> sampleBank,
-  ) {
-    const double durationSec = 2.40;
+    Map<int, Float64List> sampleBank, {
+    bool arpeggio = false,
+  }) {
+    final double stepSec = arpeggio ? 0.185 : 0.028;
+    final double durationSec = arpeggio
+        ? math.max(2.40, (notes.length - 1) * stepSec + 1.55)
+        : 2.40;
     final int totalSamples = (sampleRate * durationSec).round();
     const int tailFadeSamples = 2205; // ~100 ms smooth fade-out
 
     final Float64List dryMix = sampleBank.isNotEmpty
-        ? _mixSampledGuitar(notes, sampleBank, totalSamples)
-        : _mixFallbackElectricGuitar(notes, totalSamples);
+        ? _mixSampledGuitar(notes, sampleBank, totalSamples, arpeggio: arpeggio)
+        : _mixFallbackElectricGuitar(notes, totalSamples, arpeggio: arpeggio);
 
     final Float64List wetMix = _applyDreamPopGuitarFx(dryMix);
     _normalizeAndFadeTail(wetMix, tailFadeSamples);
@@ -259,10 +270,11 @@ class ChordSynthesizer {
   static Float64List _mixSampledGuitar(
     List<int> notes,
     Map<int, Float64List> sampleBank,
-    int totalSamples,
-  ) {
+    int totalSamples, {
+    bool arpeggio = false,
+  }) {
     final Float64List mix = Float64List(totalSamples);
-    const double strumStepSec = 0.028; // Relaxed 28 ms per-string dreamy strum
+    final double strumStepSec = arpeggio ? 0.185 : 0.028;
     const int attackSamples = 110; // ~5 ms soft bloom attack
     final int lastIdx = math.max(1, notes.length - 1);
     final Iterable<int> availableMidi = sampleBank.keys;
@@ -307,12 +319,13 @@ class ChordSynthesizer {
   /// bundles are not loaded; still runs through the exact same DSP FX chain.
   static Float64List _mixFallbackElectricGuitar(
     List<int> notes,
-    int totalSamples,
-  ) {
+    int totalSamples, {
+    bool arpeggio = false,
+  }) {
     final Float64List mix = Float64List(totalSamples);
     const int harmonicCount = 8;
     const double pluckPos = 0.23;
-    const double strumStepSec = 0.011;
+    final double strumStepSec = arpeggio ? 0.185 : 0.011;
     const int attackSamples = 88;
     final int lastIdx = math.max(1, notes.length - 1);
 

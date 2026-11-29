@@ -136,25 +136,26 @@ class VisualizerContainer extends StatelessWidget {
                   ],
                 ),
 
-              // Color legend
-              Wrap(
-                spacing: 12,
-                runSpacing: 4,
-                children: <Widget>[
-                  _LegendDot(
-                    color: AppDarkTheme.rootNoteHighlight,
-                    label: strings.bassRootLegend,
-                  ),
-                  _LegendDot(
-                    color: AppDarkTheme.accentFor(isPiano: isPiano),
-                    label: strings.upperTonesLegend,
-                  ),
-                  _LegendDot(
-                    color: AppDarkTheme.commonToneHighlight,
-                    label: strings.commonToneLegend,
-                  ),
-                ],
-              ),
+              // Color legend (Advanced Mode only)
+              if (!controller.isBasicMode)
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: <Widget>[
+                    _LegendDot(
+                      color: AppDarkTheme.rootNoteHighlight,
+                      label: strings.bassRootLegend,
+                    ),
+                    _LegendDot(
+                      color: AppDarkTheme.accentFor(isPiano: isPiano),
+                      label: strings.upperTonesLegend,
+                    ),
+                    _LegendDot(
+                      color: AppDarkTheme.commonToneHighlight,
+                      label: strings.commonToneLegend,
+                    ),
+                  ],
+                ),
             ],
           ),
           const SizedBox(height: 12),
