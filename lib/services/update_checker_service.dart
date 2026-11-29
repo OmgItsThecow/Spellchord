@@ -163,9 +163,23 @@ class UpdateCheckerService {
               ? 'Spellchord-Android.apk'
               : 'Spellchord-Linux-x64.tar.gz';
 
+      String targetDirPath = Directory.systemTemp.path;
+      if (Platform.isAndroid) {
+        final String? androidCacheDir = await _androidChannel.invokeMethod<String>(
+          'getCacheDir',
+        );
+        if (androidCacheDir != null && androidCacheDir.isNotEmpty) {
+          targetDirPath = androidCacheDir;
+        }
+      }
+
       final File targetFile = File(
-        '${Directory.systemTemp.path}${Platform.pathSeparator}$fileName',
+        '$targetDirPath${Platform.pathSeparator}$fileName',
       );
+      if (await targetFile.exists()) {
+        await targetFile.delete();
+      }
+
       final IOSink sink = targetFile.openWrite();
       final int totalBytes = response.contentLength;
       int receivedBytes = 0;
@@ -180,6 +194,10 @@ class UpdateCheckerService {
       await sink.flush();
       await sink.close();
 
+      if (receivedBytes < 100 * 1024) {
+        return false;
+      }
+
       if (Platform.isWindows) {
         await Process.start(
           targetFile.path,
@@ -190,15 +208,15 @@ class UpdateCheckerService {
       }
 
       if (Platform.isAndroid) {
-        final bool? installed = await _androidChannel.invokeMethod<bool>(
+        final String? status = await _androidChannel.invokeMethod<String>(
           'installApk',
           <String, String>{'path': targetFile.path},
         );
-        return installed ?? false;
+        return status == 'ok' || status == 'needs_permission';
       }
 
       if (Platform.isLinux) {
-        await Process.start('xdg-open', <String>[Directory.systemTemp.path]);
+        await Process.start('xdg-open', <String>[targetDirPath]);
         return true;
       }
       return false;
