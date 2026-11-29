@@ -6,6 +6,9 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-windows:
     name: Build Windows x64 (.exe)
@@ -138,3 +141,43 @@ jobs:
         with:
           name: Spellchord-Linux-x64
           path: build/linux/x64/release/bundle/
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-windows, build-android, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release-assets
+          gh run download "${{ github.run_id }}" \
+            --repo "${{ github.repository }}" \
+            --name Spellchord-Windows-x64-Installer \
+            --dir release-assets/windows
+          gh run download "${{ github.run_id }}" \
+            --repo "${{ github.repository }}" \
+            --name Spellchord-Android-APK \
+            --dir release-assets/android
+          gh run download "${{ github.run_id }}" \
+            --repo "${{ github.repository }}" \
+            --name Spellchord-Linux-x64 \
+            --dir release-assets/linux
+
+          mv release-assets/windows/Spellchord-Setup-x64.exe release-assets/Spellchord-Setup-x64.exe
+          mv release-assets/android/app-release.apk release-assets/Spellchord-Android.apk
+          tar -czf release-assets/Spellchord-Linux-x64.tar.gz -C release-assets/linux .
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          gh release create "$TAG" \
+            release-assets/Spellchord-Setup-x64.exe \
+            release-assets/Spellchord-Android.apk \
+            release-assets/Spellchord-Linux-x64.tar.gz \
+            --repo "${{ github.repository }}" \
+            --title "Spellchord $TAG" \
+            --generate-notes
