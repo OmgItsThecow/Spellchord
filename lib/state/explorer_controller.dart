@@ -62,7 +62,7 @@ class ExplorerController extends ChangeNotifier {
   int _bpm = 90;
   bool _loopPlayback = false;
   bool _leftHandedFretboard = false;
-  bool _showRomanNumerals = false;
+  bool _showRomanNumerals = true;
 
   final Map<String, List<ChordSpec>> _userPresets = <String, List<ChordSpec>>{};
   String? _activePresetName;

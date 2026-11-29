@@ -773,16 +773,17 @@ class KeyCenterBar extends StatelessWidget {
                       value: controller.loopPlayback,
                       onChanged: (_) => controller.toggleLoopPlayback(),
                     ),
-                    SwitchListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        isEs ? 'Mástil para zurdos' : 'Left-handed fretboard',
-                        style: const TextStyle(color: AppDarkTheme.textPrimary),
+                    if (controller.visualizerMode == VisualizerMode.guitar)
+                      SwitchListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          isEs ? 'Mástil para zurdos' : 'Left-handed fretboard',
+                          style: const TextStyle(color: AppDarkTheme.textPrimary),
+                        ),
+                        value: controller.leftHandedFretboard,
+                        onChanged: (_) => controller.toggleLeftHandedFretboard(),
                       ),
-                      value: controller.leftHandedFretboard,
-                      onChanged: (_) => controller.toggleLeftHandedFretboard(),
-                    ),
                     SwitchListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,

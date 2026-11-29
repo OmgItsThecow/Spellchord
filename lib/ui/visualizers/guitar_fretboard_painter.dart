@@ -430,6 +430,7 @@ class _GuitarFretboardVisualizerState extends State<GuitarFretboardVisualizer> {
                     startFret: 1,
                     visibleFretCount: GuitarFretboardPainter.totalFrets,
                     showStringLabels: false,
+                    leftHanded: controller.leftHandedFretboard,
                   ),
                 ),
               );
@@ -719,6 +720,7 @@ class _GuitarFretboardVisualizerState extends State<GuitarFretboardVisualizer> {
                     startFret: startFret,
                     visibleFretCount: visibleFretCount,
                     showStringLabels: true,
+                    leftHanded: controller.leftHandedFretboard,
                   ),
                 ),
               );
@@ -811,6 +813,7 @@ class GuitarFretboardPainter extends CustomPainter {
     this.startFret = 1,
     this.visibleFretCount = totalFrets,
     this.showStringLabels = false,
+    this.leftHanded = false,
   });
 
   final List<int> openStringMidi;
@@ -822,6 +825,7 @@ class GuitarFretboardPainter extends CustomPainter {
   final int startFret;
   final int visibleFretCount;
   final bool showStringLabels;
+  final bool leftHanded;
 
   static const int totalFrets = 14;
   static const Set<int> _inlayFrets = <int>{3, 5, 7, 9, 12};
@@ -842,17 +846,27 @@ class GuitarFretboardPainter extends CustomPainter {
     const double bottomPad = 24.0;
     final double labelColWidth = showStringLabels ? 26.0 : 0.0;
     const double openColWidth = 32.0;
-    final double neckLeft = labelColWidth + openColWidth;
-    final double openCenterX = labelColWidth + openColWidth / 2;
-    const double rightPad = 10.0;
+    const double outerPad = 10.0;
 
-    final double boardWidth =
-        math.max(0.0, size.width - neckLeft - rightPad);
+    final double boardWidth = math.max(
+      0.0,
+      size.width - labelColWidth - openColWidth - outerPad,
+    );
     final double usableHeight =
         math.max(0.0, size.height - topPad - bottomPad);
     if (boardWidth < 40.0 || usableHeight < 30.0) {
       return;
     }
+
+    final double neckLeft = leftHanded ? outerPad : labelColWidth + openColWidth;
+    final double neckRight = neckLeft + boardWidth;
+    final double nutX = leftHanded ? neckRight : neckLeft;
+    final double openCenterX = leftHanded
+        ? neckRight + openColWidth / 2
+        : labelColWidth + openColWidth / 2;
+    final double labelCenterX = leftHanded
+        ? neckRight + openColWidth + labelColWidth / 2
+        : labelColWidth / 2;
 
     final int safeStart = startFret.clamp(1, totalFrets);
     final int safeVisibleCount = math.max(1, visibleFretCount);
@@ -861,6 +875,11 @@ class GuitarFretboardPainter extends CustomPainter {
     final double fretWidth = boardWidth / fretCols;
     final double stringSpacing =
         numStrings == 1 ? 0.0 : usableHeight / (numStrings - 1);
+
+    double fretCenterX(int fret) {
+      final double offset = (fret - safeStart + 0.5) * fretWidth;
+      return leftHanded ? neckRight - offset : neckLeft + offset;
+    }
 
     double stringY(int sIdx) {
       final int visualRow = numStrings - 1 - sIdx;
@@ -881,10 +900,10 @@ class GuitarFretboardPainter extends CustomPainter {
       Paint()..color = const Color(0xFF1A1B22),
     );
 
-    // Nut (or left boundary when panned past fret 1)
+    // Nut (or edge boundary when panned past fret 1)
     canvas.drawLine(
-      Offset(neckLeft, topPad - 8),
-      Offset(neckLeft, topPad + usableHeight + 8),
+      Offset(nutX, topPad - 8),
+      Offset(nutX, topPad + usableHeight + 8),
       Paint()
         ..color = safeStart == 1
             ? AppDarkTheme.textSecondary
@@ -894,7 +913,8 @@ class GuitarFretboardPainter extends CustomPainter {
 
     for (int i = 1; i <= fretCols; i++) {
       final int f = safeStart + i - 1;
-      final double x = neckLeft + i * fretWidth;
+      final double x =
+          leftHanded ? neckRight - i * fretWidth : neckLeft + i * fretWidth;
       canvas.drawLine(
         Offset(x, topPad - 8),
         Offset(x, topPad + usableHeight + 8),
@@ -903,7 +923,7 @@ class GuitarFretboardPainter extends CustomPainter {
           ..strokeWidth = 1.2,
       );
 
-      final double centerX = x - fretWidth / 2;
+      final double centerX = fretCenterX(f);
 
       // Inlay markers
       if (_inlayFrets.contains(f)) {
@@ -941,7 +961,7 @@ class GuitarFretboardPainter extends CustomPainter {
       );
     }
 
-    // 2. Strings + optional left string labels + ghost chord-tone map
+    // 2. Strings + optional string labels + ghost chord-tone map
     final Set<int> chordPcs = chord?.pitchClasses.toSet() ?? const <int>{};
     for (int s = 0; s < numStrings; s++) {
       final bool enabled = s < stringMask.length ? stringMask[s] : true;
@@ -956,7 +976,7 @@ class GuitarFretboardPainter extends CustomPainter {
         _drawText(
           canvas,
           openPc,
-          Offset(labelColWidth / 2, y),
+          Offset(labelCenterX, y),
           TextStyle(
             color: enabled
                 ? AppDarkTheme.textSecondary
@@ -970,7 +990,7 @@ class GuitarFretboardPainter extends CustomPainter {
       if (enabled) {
         canvas.drawLine(
           Offset(neckLeft, y),
-          Offset(neckLeft + boardWidth, y),
+          Offset(neckRight, y),
           Paint()
             ..color = const Color(0xFF565869)
             ..strokeWidth = thickness,
@@ -980,7 +1000,7 @@ class GuitarFretboardPainter extends CustomPainter {
         for (int f = safeStart; f <= endFret; f++) {
           final int midi = openStringMidi[s] + f;
           if (chordPcs.contains(MidiPitch.pitchClass(midi))) {
-            final double cx = neckLeft + (f - safeStart + 0.5) * fretWidth;
+            final double cx = fretCenterX(f);
             canvas.drawCircle(
               Offset(cx, y),
               4.2,
@@ -993,7 +1013,7 @@ class GuitarFretboardPainter extends CustomPainter {
         _drawDashedLine(
           canvas,
           Offset(neckLeft, y),
-          Offset(neckLeft + boardWidth, y),
+          Offset(neckRight, y),
           Paint()
             ..color = const Color(0xFF2B2B34)
             ..strokeWidth = 1.0,
@@ -1054,9 +1074,7 @@ class GuitarFretboardPainter extends CustomPainter {
           ? AppDarkTheme.rootNoteHighlight
           : AppDarkTheme.upperNoteHighlight;
 
-      final double cx = f == 0
-          ? openCenterX
-          : neckLeft + (f - safeStart + 0.5) * fretWidth;
+      final double cx = f == 0 ? openCenterX : fretCenterX(f);
       final double maxForSpacing =
           stringSpacing == 0 ? 15.0 : stringSpacing * 0.40;
       final double radius = math.max(
@@ -1135,6 +1153,7 @@ class GuitarFretboardPainter extends CustomPainter {
         oldDelegate.preferFlat != preferFlat ||
         oldDelegate.startFret != startFret ||
         oldDelegate.visibleFretCount != visibleFretCount ||
-        oldDelegate.showStringLabels != showStringLabels;
+        oldDelegate.showStringLabels != showStringLabels ||
+        oldDelegate.leftHanded != leftHanded;
   }
 }

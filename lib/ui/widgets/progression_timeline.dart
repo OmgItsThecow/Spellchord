@@ -601,25 +601,27 @@ class _ChordCard extends StatelessWidget {
               // Roman numeral, function badge, and Android/touch menu button
               Row(
                 children: <Widget>[
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: isCompact ? 5 : 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    child: Text(
-                      analysis.romanNumeral,
-                      style: TextStyle(
-                        color: accent,
-                        fontSize: isCompact ? 11.5 : 12.5,
-                        fontWeight: FontWeight.w700,
+                  if (controller.showRomanNumerals) ...<Widget>[
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isCompact ? 5 : 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Text(
+                        analysis.romanNumeral,
+                        style: TextStyle(
+                          color: accent,
+                          fontSize: isCompact ? 11.5 : 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                  ),
-                  SizedBox(width: isCompact ? 4 : 6),
+                    SizedBox(width: isCompact ? 4 : 6),
+                  ],
                   Expanded(
                     child: Text(
                       roleLabel,
