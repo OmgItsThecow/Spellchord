@@ -139,4 +139,73 @@ class UpdateCheckerService {
     }
     return false;
   }
+
+  static Future<bool> downloadAndInstallUpdate(
+    String url, {
+    void Function(double? progress)? onProgress,
+  }) async {
+    if (kIsWeb) return false;
+    final HttpClient client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15);
+    try {
+      final HttpClientRequest request = await client.getUrl(Uri.parse(url));
+      request.headers.set(HttpHeaders.userAgentHeader, 'Spellchord-App');
+      final HttpClientResponse response = await request.close().timeout(
+        const Duration(minutes: 2),
+      );
+      if (response.statusCode != HttpStatus.ok) {
+        return false;
+      }
+
+      final String fileName = Platform.isWindows
+          ? 'Spellchord-Setup-x64.exe'
+          : Platform.isAndroid
+              ? 'Spellchord-Android.apk'
+              : 'Spellchord-Linux-x64.tar.gz';
+
+      final File targetFile = File(
+        '${Directory.systemTemp.path}${Platform.pathSeparator}$fileName',
+      );
+      final IOSink sink = targetFile.openWrite();
+      final int totalBytes = response.contentLength;
+      int receivedBytes = 0;
+
+      await for (final List<int> chunk in response) {
+        sink.add(chunk);
+        receivedBytes += chunk.length;
+        if (onProgress != null) {
+          onProgress(totalBytes > 0 ? receivedBytes / totalBytes : null);
+        }
+      }
+      await sink.flush();
+      await sink.close();
+
+      if (Platform.isWindows) {
+        await Process.start(
+          targetFile.path,
+          <String>['/SILENT', '/CLOSEAPPLICATIONS', '/RESTARTAPPLICATIONS'],
+          mode: ProcessStartMode.detached,
+        );
+        exit(0);
+      }
+
+      if (Platform.isAndroid) {
+        final bool? installed = await _androidChannel.invokeMethod<bool>(
+          'installApk',
+          <String, String>{'path': targetFile.path},
+        );
+        return installed ?? false;
+      }
+
+      if (Platform.isLinux) {
+        await Process.start('xdg-open', <String>[Directory.systemTemp.path]);
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    } finally {
+      client.close(force: true);
+    }
+  }
 }

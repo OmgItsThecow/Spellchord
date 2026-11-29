@@ -615,42 +615,79 @@ class KeyCenterBar extends StatelessWidget {
     }
 
     final UpdateCheckResult update = result;
-    await showDialog<void>(
-      context: context,
-      builder: (BuildContext dialogContext) => AlertDialog(
-        backgroundColor: AppDarkTheme.cardSurface,
-        title: Text(
-          update.hasUpdate
-              ? (isEs ? 'Actualización disponible' : 'Update available')
-              : (isEs ? 'Estás al día' : "You're up to date"),
-          style: const TextStyle(color: AppDarkTheme.textPrimary),
-        ),
-        content: Text(
-          update.hasUpdate
-              ? (isEs
-                  ? 'Nueva versión ${update.latestTag} disponible (actual: build ${update.currentBuild}).'
-                  : 'New version ${update.latestTag} is available (current: build ${update.currentBuild}).')
-              : (isEs
-                  ? 'Ya tienes la última versión (${update.latestTag}).'
-                  : 'You are on the latest version (${update.latestTag}).'),
-          style: const TextStyle(color: AppDarkTheme.textSecondary),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(isEs ? 'Cerrar' : 'Close'),
+    if (!update.hasUpdate) {
+      await showDialog<void>(
+        context: context,
+        builder: (BuildContext dialogContext) => AlertDialog(
+          backgroundColor: AppDarkTheme.cardSurface,
+          title: Text(
+            isEs ? 'Estás al día' : "You're up to date",
+            style: const TextStyle(color: AppDarkTheme.textPrimary),
           ),
-          if (update.hasUpdate)
-            FilledButton(
-              onPressed: () async {
-                Navigator.of(dialogContext).pop();
-                await UpdateCheckerService.openDownloadUrl(update.downloadUrl);
-              },
-              child: Text(isEs ? 'Descargar' : 'Download'),
+          content: Text(
+            isEs
+                ? 'Ya tienes la última versión (${update.latestTag}).'
+                : 'You are on the latest version (${update.latestTag}).',
+            style: const TextStyle(color: AppDarkTheme.textSecondary),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(isEs ? 'Cerrar' : 'Close'),
             ),
-        ],
+          ],
+        ),
+      );
+      return;
+    }
+
+    final ValueNotifier<double?> progressNotifier = ValueNotifier<double?>(null);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => ValueListenableBuilder<double?>(
+        valueListenable: progressNotifier,
+        builder: (BuildContext _, double? progress, Widget? __) => AlertDialog(
+          backgroundColor: AppDarkTheme.cardSurface,
+          title: Text(
+            isEs
+                ? 'Actualizando a ${update.latestTag}...'
+                : 'Updating to ${update.latestTag}...',
+            style: const TextStyle(color: AppDarkTheme.textPrimary),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              LinearProgressIndicator(value: progress),
+              const SizedBox(height: 10),
+              Text(
+                progress != null
+                    ? '${(progress * 100).toStringAsFixed(0)}%'
+                    : (isEs ? 'Descargando...' : 'Downloading...'),
+                style: const TextStyle(
+                  color: AppDarkTheme.textSecondary,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
+
+    final bool installed = await UpdateCheckerService.downloadAndInstallUpdate(
+      update.downloadUrl,
+      onProgress: (double? p) => progressNotifier.value = p,
+    );
+    progressNotifier.dispose();
+
+    if (!context.mounted) return;
+    Navigator.of(context, rootNavigator: true).pop();
+
+    if (!installed) {
+      await UpdateCheckerService.openDownloadUrl(update.downloadUrl);
+    }
   }
 }
 
