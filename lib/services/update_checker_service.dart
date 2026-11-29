@@ -1,0 +1,142 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+class UpdateCheckResult {
+  const UpdateCheckResult({
+    required this.currentBuild,
+    required this.latestBuild,
+    required this.latestTag,
+    required this.downloadUrl,
+    required this.releasePageUrl,
+    required this.hasUpdate,
+  });
+
+  final int currentBuild;
+  final int latestBuild;
+  final String latestTag;
+  final String downloadUrl;
+  final String releasePageUrl;
+  final bool hasUpdate;
+}
+
+class UpdateCheckerService {
+  static const int currentBuildNumber = int.fromEnvironment(
+    'APP_BUILD_NUMBER',
+    defaultValue: 1,
+  );
+
+  static const String _latestReleaseApiUrl =
+      'https://api.github.com/repos/OmgItsThecow/Spellchord/releases/latest';
+
+  static const MethodChannel _androidChannel = MethodChannel(
+    'com.sniffingwizard.spellchord/updater',
+  );
+
+  static Future<UpdateCheckResult> checkForUpdates() async {
+    final HttpClient client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final HttpClientRequest request = await client.getUrl(
+        Uri.parse(_latestReleaseApiUrl),
+      );
+      request.headers.set(HttpHeaders.userAgentHeader, 'Spellchord-App');
+      request.headers.set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
+
+      final HttpClientResponse response = await request.close().timeout(
+        const Duration(seconds: 10),
+      );
+      if (response.statusCode != HttpStatus.ok) {
+        throw HttpException(
+          'GitHub API returned HTTP ${response.statusCode}',
+          uri: Uri.parse(_latestReleaseApiUrl),
+        );
+      }
+
+      final String body = await response.transform(utf8.decoder).join();
+      final Map<String, dynamic> json =
+          jsonDecode(body) as Map<String, dynamic>;
+
+      final String tagName = (json['tag_name'] as String?) ?? 'v1.0.0';
+      final String releasePageUrl =
+          (json['html_url'] as String?) ??
+          'https://github.com/OmgItsThecow/Spellchord/releases/latest';
+      final int latestBuild = parseBuildNumberFromTag(tagName);
+
+      final List<dynamic> assets = (json['assets'] as List<dynamic>?) ?? <dynamic>[];
+      final String downloadUrl = _pickPlatformAssetUrl(assets, releasePageUrl);
+
+      return UpdateCheckResult(
+        currentBuild: currentBuildNumber,
+        latestBuild: latestBuild,
+        latestTag: tagName,
+        downloadUrl: downloadUrl,
+        releasePageUrl: releasePageUrl,
+        hasUpdate: latestBuild > currentBuildNumber,
+      );
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  static int parseBuildNumberFromTag(String tagName) {
+    final RegExpMatch? match = RegExp(r'(\d+)$').firstMatch(tagName.trim());
+    if (match == null) return 0;
+    return int.tryParse(match.group(1)!) ?? 0;
+  }
+
+  static String _pickPlatformAssetUrl(
+    List<dynamic> assets,
+    String fallbackUrl,
+  ) {
+    String? expectedName;
+    if (!kIsWeb) {
+      if (Platform.isWindows) {
+        expectedName = 'Spellchord-Setup-x64.exe';
+      } else if (Platform.isAndroid) {
+        expectedName = 'Spellchord-Android.apk';
+      } else if (Platform.isLinux) {
+        expectedName = 'Spellchord-Linux-x64.tar.gz';
+      }
+    }
+
+    if (expectedName != null) {
+      for (final dynamic item in assets) {
+        if (item is Map<String, dynamic>) {
+          final String? name = item['name'] as String?;
+          final String? url = item['browser_download_url'] as String?;
+          if (name == expectedName && url != null && url.isNotEmpty) {
+            return url;
+          }
+        }
+      }
+    }
+    return fallbackUrl;
+  }
+
+  static Future<bool> openDownloadUrl(String url) async {
+    if (kIsWeb) return false;
+    try {
+      if (Platform.isWindows) {
+        await Process.start('cmd', <String>['/c', 'start', '', url]);
+        return true;
+      }
+      if (Platform.isLinux) {
+        await Process.start('xdg-open', <String>[url]);
+        return true;
+      }
+      if (Platform.isAndroid) {
+        final bool? opened = await _androidChannel.invokeMethod<bool>(
+          'openUrl',
+          <String, String>{'url': url},
+        );
+        return opened ?? false;
+      }
+    } catch (_) {
+      return false;
+    }
+    return false;
+  }
+}

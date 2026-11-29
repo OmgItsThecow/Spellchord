@@ -8,6 +8,7 @@ import '../../state/explorer_controller.dart';
 import '../theme/dark_theme.dart';
 import 'explained_control.dart';
 import 'save_preset_dialog.dart';
+import '../../services/update_checker_service.dart';
 
 /// Top control bar displaying tonal center detection/locking, preset selector,
 /// Basic/Advanced complexity toggle, language toggle, and global voice-leading reset.
@@ -161,6 +162,31 @@ class KeyCenterBar extends StatelessWidget {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                ),
+              ),
+
+              // Check for updates button
+              ExplainedControl(
+                controller: controller,
+                explanation: controller.language == AppLanguage.es
+                    ? 'Buscar actualizaciones disponibles en GitHub.'
+                    : 'Check for available updates on GitHub.',
+                child: InkWell(
+                  onTap: () => _checkForUpdates(context, strings),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.all(6.5),
+                    decoration: BoxDecoration(
+                      color: AppDarkTheme.cardSurface,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AppDarkTheme.borderSubtle),
+                    ),
+                    child: const Icon(
+                      Icons.system_update_alt_rounded,
+                      size: 16,
+                      color: AppDarkTheme.textSecondary,
                     ),
                   ),
                 ),
@@ -519,6 +545,109 @@ class KeyCenterBar extends StatelessWidget {
                 ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _checkForUpdates(
+    BuildContext context,
+    AppStrings strings,
+  ) async {
+    final bool isEs = controller.language == AppLanguage.es;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AlertDialog(
+        backgroundColor: AppDarkTheme.cardSurface,
+        content: Row(
+          children: <Widget>[
+            const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2.2),
+            ),
+            const SizedBox(width: 16),
+            Text(
+              isEs ? 'Buscando actualizaciones...' : 'Checking for updates...',
+              style: const TextStyle(color: AppDarkTheme.textPrimary),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    UpdateCheckResult? result;
+    Object? error;
+    try {
+      result = await UpdateCheckerService.checkForUpdates();
+    } catch (e) {
+      error = e;
+    }
+
+    if (!context.mounted) return;
+    Navigator.of(context, rootNavigator: true).pop();
+
+    if (error != null || result == null) {
+      await showDialog<void>(
+        context: context,
+        builder: (BuildContext dialogContext) => AlertDialog(
+          backgroundColor: AppDarkTheme.cardSurface,
+          title: Text(
+            isEs ? 'No se pudo comprobar' : 'Update check failed',
+            style: const TextStyle(color: AppDarkTheme.textPrimary),
+          ),
+          content: Text(
+            isEs
+                ? 'No se pudo conectar con GitHub. Revisa tu conexión e inténtalo de nuevo.'
+                : 'Could not reach GitHub. Check your internet connection and try again.',
+            style: const TextStyle(color: AppDarkTheme.textSecondary),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(isEs ? 'Cerrar' : 'Close'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    final UpdateCheckResult update = result;
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        backgroundColor: AppDarkTheme.cardSurface,
+        title: Text(
+          update.hasUpdate
+              ? (isEs ? 'Actualización disponible' : 'Update available')
+              : (isEs ? 'Estás al día' : "You're up to date"),
+          style: const TextStyle(color: AppDarkTheme.textPrimary),
+        ),
+        content: Text(
+          update.hasUpdate
+              ? (isEs
+                  ? 'Nueva versión ${update.latestTag} disponible (actual: build ${update.currentBuild}).'
+                  : 'New version ${update.latestTag} is available (current: build ${update.currentBuild}).')
+              : (isEs
+                  ? 'Ya tienes la última versión (${update.latestTag}).'
+                  : 'You are on the latest version (${update.latestTag}).'),
+          style: const TextStyle(color: AppDarkTheme.textSecondary),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(isEs ? 'Cerrar' : 'Close'),
+          ),
+          if (update.hasUpdate)
+            FilledButton(
+              onPressed: () async {
+                Navigator.of(dialogContext).pop();
+                await UpdateCheckerService.openDownloadUrl(update.downloadUrl);
+              },
+              child: Text(isEs ? 'Descargar' : 'Download'),
+            ),
         ],
       ),
     );
