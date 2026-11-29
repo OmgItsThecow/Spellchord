@@ -58,6 +58,11 @@ class ExplorerController extends ChangeNotifier {
 
   List<ChordSpec> _progression = <ChordSpec>[];
   int _selectedChordIndex = 0;
+  final Map<int, int> _chordBeats = <int, int>{};
+  int _bpm = 90;
+  bool _loopPlayback = false;
+  bool _leftHandedFretboard = false;
+  bool _showRomanNumerals = false;
 
   final Map<String, List<ChordSpec>> _userPresets = <String, List<ChordSpec>>{};
   String? _activePresetName;
@@ -268,6 +273,68 @@ class ExplorerController extends ChangeNotifier {
     }
   }
 
+  int get bpm => _bpm;
+  bool get loopPlayback => _loopPlayback;
+  bool get leftHandedFretboard => _leftHandedFretboard;
+  bool get showRomanNumerals => _showRomanNumerals;
+
+  int beatsForChord(int index) => _chordBeats[index] ?? 4;
+
+  void setBpm(int value) {
+    final int clamped = value.clamp(50, 160);
+    if (_bpm == clamped) return;
+    _bpm = clamped;
+    notifyListeners();
+  }
+
+  void toggleLoopPlayback() {
+    _loopPlayback = !_loopPlayback;
+    notifyListeners();
+  }
+
+  void toggleLeftHandedFretboard() {
+    _leftHandedFretboard = !_leftHandedFretboard;
+    notifyListeners();
+  }
+
+  void toggleShowRomanNumerals() {
+    _showRomanNumerals = !_showRomanNumerals;
+    notifyListeners();
+  }
+
+  void toggleChordBeats(int index) {
+    if (index < 0 || index >= _progression.length) return;
+    _chordBeats[index] = beatsForChord(index) == 4 ? 2 : 4;
+    notifyListeners();
+  }
+
+  void _scheduleNextProgressionStep() {
+    _progressionTimer?.cancel();
+    if (!_isPlayingProgression || _progression.isEmpty) return;
+    final int beats = beatsForChord(_selectedChordIndex);
+    final int stepMs = ((60000 / _bpm) * beats).round().clamp(350, 8000);
+    _progressionTimer = Timer(
+      Duration(milliseconds: stepMs),
+      () {
+        if (!_isPlayingProgression) return;
+        if (_selectedChordIndex + 1 >= _progression.length) {
+          if (_loopPlayback) {
+            _selectedChordIndex = 0;
+          } else {
+            stopProgressionPlayback();
+            return;
+          }
+        } else {
+          _selectedChordIndex += 1;
+        }
+        _recomputeSelectionDetails();
+        notifyListeners();
+        playSelectedChord(force: true);
+        _scheduleNextProgressionStep();
+      },
+    );
+  }
+
   void togglePlayProgression() {
     if (_isPlayingProgression) {
       stopProgressionPlayback();
@@ -285,21 +352,7 @@ class ExplorerController extends ChangeNotifier {
     _recomputeSelectionDetails();
     notifyListeners();
     playSelectedChord(force: true);
-
-    _progressionTimer = Timer.periodic(
-      const Duration(milliseconds: 1650),
-      (Timer timer) {
-        if (!_isPlayingProgression ||
-            _selectedChordIndex + 1 >= _progression.length) {
-          stopProgressionPlayback();
-          return;
-        }
-        _selectedChordIndex += 1;
-        _recomputeSelectionDetails();
-        notifyListeners();
-        playSelectedChord(force: true);
-      },
-    );
+    _scheduleNextProgressionStep();
   }
 
   void dismissCredits({bool secretRockTap = false}) {

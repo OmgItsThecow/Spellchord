@@ -192,6 +192,31 @@ class KeyCenterBar extends StatelessWidget {
                 ),
               ),
 
+              // Compact Settings sheet button
+              ExplainedControl(
+                controller: controller,
+                explanation: controller.language == AppLanguage.es
+                    ? 'Abrir ajustes de tempo, bucle y visualización.'
+                    : 'Open tempo, loop, and display settings.',
+                child: InkWell(
+                  onTap: () => _openSettingsSheet(context),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.all(6.5),
+                    decoration: BoxDecoration(
+                      color: AppDarkTheme.cardSurface,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AppDarkTheme.borderSubtle),
+                    ),
+                    child: const Icon(
+                      Icons.tune_rounded,
+                      size: 16,
+                      color: AppDarkTheme.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+
               // Audio mute/unmute toggle
               ExplainedControl(
                 controller: controller,
@@ -688,6 +713,96 @@ class KeyCenterBar extends StatelessWidget {
     if (!installed) {
       await UpdateCheckerService.openDownloadUrl(update.downloadUrl);
     }
+  }
+
+  void _openSettingsSheet(BuildContext context) {
+    final bool isEs = controller.language == AppLanguage.es;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppDarkTheme.cardSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (BuildContext sheetContext) {
+        return ListenableBuilder(
+          listenable: controller,
+          builder: (BuildContext _, Widget? __) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: <Widget>[
+                        Text(
+                          isEs ? 'Ajustes' : 'Settings',
+                          style: const TextStyle(
+                            color: AppDarkTheme.textPrimary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          '${controller.bpm} BPM',
+                          style: const TextStyle(
+                            color: AppDarkTheme.tonicColor,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Slider(
+                      value: controller.bpm.toDouble(),
+                      min: 50,
+                      max: 160,
+                      divisions: 22,
+                      label: '${controller.bpm} BPM',
+                      onChanged: (double v) => controller.setBpm(v.round()),
+                    ),
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        isEs ? 'Repetir en bucle' : 'Loop playback',
+                        style: const TextStyle(color: AppDarkTheme.textPrimary),
+                      ),
+                      value: controller.loopPlayback,
+                      onChanged: (_) => controller.toggleLoopPlayback(),
+                    ),
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        isEs ? 'Mástil para zurdos' : 'Left-handed fretboard',
+                        style: const TextStyle(color: AppDarkTheme.textPrimary),
+                      ),
+                      value: controller.leftHandedFretboard,
+                      onChanged: (_) => controller.toggleLeftHandedFretboard(),
+                    ),
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        isEs
+                            ? 'Mostrar números romanos'
+                            : 'Show Roman numerals',
+                        style: const TextStyle(color: AppDarkTheme.textPrimary),
+                      ),
+                      value: controller.showRomanNumerals,
+                      onChanged: (_) => controller.toggleShowRomanNumerals(),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 }
 
