@@ -9,6 +9,17 @@ enum SynthInstrument {
   guitar,
 }
 
+/// Playback note-ordering style when arpeggio mode is enabled.
+enum ArpeggioPattern {
+  up,
+  down,
+  upDown,
+  downUp,
+  upUp,
+  downDown,
+  random,
+}
+
 /// Pure-Dart in-memory PCM WAV synthesizer for piano and sample-based electric
 /// guitar chords with dream-pop effects (filter, phaser, chorus, flanger, reverb).
 class ChordSynthesizer {
@@ -33,19 +44,63 @@ class ChordSynthesizer {
     required SynthInstrument instrument,
     Map<int, Float64List>? guitarSamples,
     bool arpeggio = false,
+    ArpeggioPattern arpeggioPattern = ArpeggioPattern.up,
   }) {
     if (midiNotes.isEmpty) {
       return encodeWavPcm16(Float64List(0), sampleRate);
     }
     final List<int> sorted = List<int>.from(midiNotes)..sort();
+    final List<int> ordered =
+        arpeggio ? _orderNotesForArpeggio(sorted, arpeggioPattern) : sorted;
     final Float64List samples = instrument == SynthInstrument.piano
-        ? _synthesizePiano(sorted, arpeggio: arpeggio)
+        ? _synthesizePiano(ordered, arpeggio: arpeggio)
         : _synthesizeElectricGuitar(
-            sorted,
+            ordered,
             guitarSamples ?? GuitarSampleBank.instance.samples,
             arpeggio: arpeggio,
           );
     return encodeWavPcm16(samples, sampleRate);
+  }
+
+  static List<int> _orderNotesForArpeggio(
+    List<int> sortedNotes,
+    ArpeggioPattern pattern,
+  ) {
+    if (sortedNotes.length <= 1) {
+      return sortedNotes;
+    }
+    switch (pattern) {
+      case ArpeggioPattern.up:
+        return sortedNotes;
+      case ArpeggioPattern.down:
+        return sortedNotes.reversed.toList(growable: false);
+      case ArpeggioPattern.upDown:
+        if (sortedNotes.length == 2) {
+          return <int>[sortedNotes[0], sortedNotes[1], sortedNotes[0]];
+        }
+        return <int>[
+          ...sortedNotes,
+          ...sortedNotes.sublist(0, sortedNotes.length - 1).reversed,
+        ];
+      case ArpeggioPattern.downUp:
+        final List<int> desc = sortedNotes.reversed.toList(growable: false);
+        if (desc.length == 2) {
+          return <int>[desc[0], desc[1], desc[0]];
+        }
+        return <int>[
+          ...desc,
+          ...desc.sublist(0, desc.length - 1).reversed,
+        ];
+      case ArpeggioPattern.upUp:
+        return <int>[...sortedNotes, ...sortedNotes];
+      case ArpeggioPattern.downDown:
+        final List<int> desc = sortedNotes.reversed.toList(growable: false);
+        return <int>[...desc, ...desc];
+      case ArpeggioPattern.random:
+        final List<int> shuffled = List<int>.from(sortedNotes);
+        shuffled.shuffle(math.Random());
+        return shuffled;
+    }
   }
 
   static Float64List _synthesizePiano(

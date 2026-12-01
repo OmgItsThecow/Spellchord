@@ -27,6 +27,7 @@ class ChordAudioPlayer {
     required List<int> midiNotes,
     required SynthInstrument instrument,
     bool arpeggio = false,
+    ArpeggioPattern arpeggioPattern = ArpeggioPattern.up,
   }) async {
     if (_disposed || midiNotes.isEmpty || _isTestEnvironment) {
       return;
@@ -41,21 +42,27 @@ class ChordAudioPlayer {
     }
 
     final List<int> sorted = List<int>.from(midiNotes)..sort();
+    final bool useCache = !(arpeggio && arpeggioPattern == ArpeggioPattern.random);
     final String cacheKey =
-        '${instrument.name}:${arpeggio ? "arp" : "chd"}:${sorted.join(",")}';
+        '${instrument.name}:${arpeggio ? "arp_${arpeggioPattern.name}" : "chd"}:${sorted.join(",")}';
 
-    Uint8List? wavBytes = _wavCache.remove(cacheKey);
+    Uint8List? wavBytes = useCache ? _wavCache.remove(cacheKey) : null;
     if (wavBytes == null) {
       wavBytes = ChordSynthesizer.synthesizeChordWav(
         midiNotes: sorted,
         instrument: instrument,
         arpeggio: arpeggio,
+        arpeggioPattern: arpeggioPattern,
       );
-      if (_wavCache.length >= _maxCacheEntries) {
-        _wavCache.remove(_wavCache.keys.first);
+      if (useCache) {
+        if (_wavCache.length >= _maxCacheEntries) {
+          _wavCache.remove(_wavCache.keys.first);
+        }
+        _wavCache[cacheKey] = wavBytes;
       }
+    } else {
+      _wavCache[cacheKey] = wavBytes;
     }
-    _wavCache[cacheKey] = wavBytes;
 
     await runZonedGuarded<Future<void>>(
       () async {

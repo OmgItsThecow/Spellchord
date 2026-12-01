@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import '../../core/audio/chord_synthesizer.dart';
 import '../../core/localization/app_strings.dart';
 import '../../core/models/midi_pitch.dart';
 import '../../core/models/scale_mode.dart';
@@ -783,6 +784,41 @@ class KeyCenterBar extends StatelessWidget {
                       value: controller.arpeggioMode,
                       onChanged: (_) => controller.toggleArpeggioMode(),
                     ),
+                    if (controller.arpeggioMode)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          isEs ? 'Estilo de arpegio' : 'Arpeggio style',
+                          style: const TextStyle(color: AppDarkTheme.textPrimary),
+                        ),
+                        trailing: OutlinedButton(
+                          onPressed: () {
+                            final List<ArpeggioPattern> values =
+                                ArpeggioPattern.values;
+                            final int nextIndex =
+                                (values.indexOf(controller.arpeggioPattern) + 1) %
+                                    values.length;
+                            controller.setArpeggioPattern(values[nextIndex]);
+                          },
+                          child: Text(
+                            switch (controller.arpeggioPattern) {
+                              ArpeggioPattern.up => isEs ? 'Subiendo' : 'Up',
+                              ArpeggioPattern.down => isEs ? 'Bajando' : 'Down',
+                              ArpeggioPattern.upDown =>
+                                isEs ? 'Sube-Baja' : 'Up-Down',
+                              ArpeggioPattern.downUp =>
+                                isEs ? 'Baja-Sube' : 'Down-Up',
+                              ArpeggioPattern.upUp =>
+                                isEs ? 'Sube-Sube' : 'Up-Up',
+                              ArpeggioPattern.downDown =>
+                                isEs ? 'Baja-Baja' : 'Down-Down',
+                              ArpeggioPattern.random =>
+                                isEs ? 'Aleatorio' : 'Random',
+                            },
+                          ),
+                        ),
+                      ),
                     if (controller.visualizerMode == VisualizerMode.guitar)
                       SwitchListTile(
                         dense: true,

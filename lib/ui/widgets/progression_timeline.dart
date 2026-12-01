@@ -119,12 +119,7 @@ class _ProgressionTimelineState extends State<ProgressionTimeline> {
                   ExplainedControl(
                     controller: controller,
                     explanation: strings.playChordTip,
-                    child: _ActionPill(
-                      icon: Icons.volume_up_rounded,
-                      label: strings.playChordLabel,
-                      accent: AppDarkTheme.commonToneHighlight,
-                      onTap: () => controller.playSelectedChord(force: true),
-                    ),
+                    child: const SizedBox.shrink(),
                   ),
                   ExplainedControl(
                     controller: controller,

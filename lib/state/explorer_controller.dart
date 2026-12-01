@@ -62,6 +62,7 @@ class ExplorerController extends ChangeNotifier {
   int _bpm = 90;
   bool _loopPlayback = false;
   bool _arpeggioMode = false;
+  ArpeggioPattern _arpeggioPattern = ArpeggioPattern.up;
   bool _leftHandedFretboard = false;
   bool _showRomanNumerals = true;
 
@@ -234,6 +235,7 @@ class ExplorerController extends ChangeNotifier {
         instrument:
             isGuitar ? SynthInstrument.guitar : SynthInstrument.piano,
         arpeggio: _arpeggioMode,
+        arpeggioPattern: _arpeggioPattern,
       ),
     );
   }
@@ -278,6 +280,7 @@ class ExplorerController extends ChangeNotifier {
   int get bpm => _bpm;
   bool get loopPlayback => _loopPlayback;
   bool get arpeggioMode => _arpeggioMode;
+  ArpeggioPattern get arpeggioPattern => _arpeggioPattern;
   bool get leftHandedFretboard => _leftHandedFretboard;
   bool get showRomanNumerals => _showRomanNumerals;
 
@@ -297,6 +300,14 @@ class ExplorerController extends ChangeNotifier {
 
   void toggleArpeggioMode() {
     _arpeggioMode = !_arpeggioMode;
+    notifyListeners();
+  }
+
+  void setArpeggioPattern(ArpeggioPattern pattern) {
+    if (_arpeggioPattern == pattern) {
+      return;
+    }
+    _arpeggioPattern = pattern;
     notifyListeners();
   }
 
