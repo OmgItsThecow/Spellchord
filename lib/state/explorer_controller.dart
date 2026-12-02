@@ -235,6 +235,7 @@ class ExplorerController extends ChangeNotifier {
         arpeggio: _arpeggioMode,
         arpeggioPattern: _arpeggioPattern,
         bpm: _bpm,
+        beats: beatsForChord(_selectedChordIndex),
       ),
     );
   }

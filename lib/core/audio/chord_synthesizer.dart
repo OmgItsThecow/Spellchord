@@ -53,13 +53,15 @@ class ChordSynthesizer {
     bool arpeggio = false,
     ArpeggioPattern arpeggioPattern = ArpeggioPattern.up,
     int bpm = 90,
+    int beats = 4,
   }) {
     if (midiNotes.isEmpty) {
       return encodeWavPcm16(Float64List(0), sampleRate);
     }
     final List<int> sorted = List<int>.from(midiNotes)..sort();
-    final List<int> ordered =
-        arpeggio ? _orderNotesForArpeggio(sorted, arpeggioPattern) : sorted;
+    final List<int> ordered = arpeggio
+        ? _orderNotesForArpeggio(sorted, arpeggioPattern, beats: beats)
+        : sorted;
     final Float64List samples = instrument == SynthInstrument.piano
         ? _synthesizePiano(ordered, arpeggio: arpeggio, bpm: bpm)
         : _synthesizeElectricGuitar(
@@ -73,43 +75,66 @@ class ChordSynthesizer {
 
   static List<int> _orderNotesForArpeggio(
     List<int> sortedNotes,
-    ArpeggioPattern pattern,
-  ) {
+    ArpeggioPattern pattern, {
+    int beats = 4,
+  }) {
+    final int totalSteps = beats.clamp(1, 8) * 4; // 16th notes across the bar
     if (sortedNotes.length <= 1) {
-      return sortedNotes;
+      return List<int>.filled(totalSteps, sortedNotes.first, growable: false);
     }
+
+    if (pattern == ArpeggioPattern.random) {
+      final math.Random rng = math.Random();
+      final List<int> result = <int>[];
+      int? prev;
+      for (int i = 0; i < totalSteps; i++) {
+        int next = sortedNotes[rng.nextInt(sortedNotes.length)];
+        if (next == prev && sortedNotes.length > 1) {
+          next = sortedNotes[(sortedNotes.indexOf(next) + 1) % sortedNotes.length];
+        }
+        result.add(next);
+        prev = next;
+      }
+      return result;
+    }
+
+    final List<int> cycle;
     switch (pattern) {
       case ArpeggioPattern.up:
-        return sortedNotes;
+      case ArpeggioPattern.upUp:
+        cycle = sortedNotes;
+        break;
       case ArpeggioPattern.down:
-        return sortedNotes.reversed.toList(growable: false);
+      case ArpeggioPattern.downDown:
+        cycle = sortedNotes.reversed.toList(growable: false);
+        break;
       case ArpeggioPattern.upDown:
-        if (sortedNotes.length == 2) {
-          return <int>[sortedNotes[0], sortedNotes[1], sortedNotes[0]];
-        }
-        return <int>[
-          ...sortedNotes,
-          ...sortedNotes.sublist(0, sortedNotes.length - 1).reversed,
-        ];
+        cycle = sortedNotes.length == 2
+            ? sortedNotes
+            : <int>[
+                ...sortedNotes,
+                ...sortedNotes.sublist(1, sortedNotes.length - 1).reversed,
+              ];
+        break;
       case ArpeggioPattern.downUp:
         final List<int> desc = sortedNotes.reversed.toList(growable: false);
-        if (desc.length == 2) {
-          return <int>[desc[0], desc[1], desc[0]];
-        }
-        return <int>[
-          ...desc,
-          ...desc.sublist(0, desc.length - 1).reversed,
-        ];
-      case ArpeggioPattern.upUp:
-        return <int>[...sortedNotes, ...sortedNotes];
-      case ArpeggioPattern.downDown:
-        final List<int> desc = sortedNotes.reversed.toList(growable: false);
-        return <int>[...desc, ...desc];
+        cycle = desc.length == 2
+            ? desc
+            : <int>[
+                ...desc,
+                ...desc.sublist(1, desc.length - 1).reversed,
+              ];
+        break;
       case ArpeggioPattern.random:
-        final List<int> shuffled = List<int>.from(sortedNotes);
-        shuffled.shuffle(math.Random());
-        return shuffled;
+        cycle = sortedNotes;
+        break;
     }
+
+    return List<int>.generate(
+      totalSteps,
+      (int i) => cycle[i % cycle.length],
+      growable: false,
+    );
   }
 
   static Float64List _synthesizePiano(
@@ -120,7 +145,7 @@ class ChordSynthesizer {
     final double rollStepSec =
         arpeggio ? arpeggioStepSecForBpm(bpm) : 0.009;
     final double durationSec = arpeggio
-        ? math.max(2.15, (notes.length - 1) * rollStepSec + 1.45)
+        ? math.max(2.15, (notes.length - 1) * rollStepSec + 0.85)
         : 2.15;
     final int totalSamples = (sampleRate * durationSec).round();
     final Float64List dryMix = Float64List(totalSamples);
@@ -135,9 +160,11 @@ class ChordSynthesizer {
       final int midi = notes[nIdx];
       final double freq = midiToFrequency(midi);
       final int startSample = (nIdx * rollStepSec * sampleRate).round();
-      final double baseDecay = 1.55 + (midi - 48).clamp(0, 48) * 0.025;
-      // Gently tame uppermost notes so chords stay velvety and balanced.
-      final double voiceGain = 1.0 - 0.10 * (nIdx / lastIdx);
+      final double baseDecay = arpeggio
+          ? 2.6 + (midi - 48).clamp(0, 48) * 0.025
+          : 1.55 + (midi - 48).clamp(0, 48) * 0.025;
+      // Gently tame uppermost notes in block chords; keep arpeggio steps even.
+      final double voiceGain = arpeggio ? 1.0 : 1.0 - 0.10 * (nIdx / lastIdx);
 
       for (int i = startSample; i < totalSamples; i++) {
         final int dt = i - startSample;
@@ -373,8 +400,9 @@ class ChordSynthesizer {
       final double pitchRatio =
           math.pow(2.0, (targetMidi - baseMidi) / 12.0).toDouble();
       final int startSample = (nIdx * strumStepSec * sampleRate).round();
-      // Gently tame highest strings so treble never pierces above chord warmth.
-      final double stringGain = 1.0 - 0.12 * (nIdx / lastIdx);
+      // Gently tame highest strings in block chords; keep arpeggio steps even.
+      final double stringGain =
+          arpeggio ? 1.0 : 1.0 - 0.12 * (nIdx / lastIdx);
 
       double srcPos = 0.0;
       for (int i = startSample; i < totalSamples; i++) {
