@@ -1243,7 +1243,9 @@ class ExplorerController extends ChangeNotifier {
           ChordSpec.major7(7, id: 'dpn_1'), // Gmaj7 (IVΔ7)
           ChordSpec.minor7(6, id: 'dpn_2'), // F#m7 (iii7)
           ChordSpec.minor7(4, id: 'dpn_3'), // Em7 (ii7)
-          ChordSpec.major7(2, id: 'dpn_4'), // Dmaj7 (IΔ7)
+          ChordSpec.major7(2, id: 'dpn_4').copyWith(
+            manualInversion: 2,
+          ), // Dmaj7/A (IΔ7, 2nd inversion)
         ];
       case 'Royal Road (J-Pop)':
         return <ChordSpec>[
