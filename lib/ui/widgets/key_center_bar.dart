@@ -200,7 +200,7 @@ class KeyCenterBar extends StatelessWidget {
                     ? 'Abrir ajustes de tempo, bucle y visualización.'
                     : 'Open tempo, loop, and display settings.',
                 child: InkWell(
-                  onTap: () => _openSettingsSheet(context),
+                  onTap: () => _openMixAccompanimentSheet(context),
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
                     padding: const EdgeInsets.all(6.5),
@@ -716,11 +716,13 @@ class KeyCenterBar extends StatelessWidget {
     }
   }
 
-  void _openSettingsSheet(BuildContext context) {
+  void _openMixAccompanimentSheet(BuildContext context) {
     final bool isEs = controller.language == AppLanguage.es;
+    final AppStrings strings = controller.strings;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppDarkTheme.cardSurface,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -728,8 +730,12 @@ class KeyCenterBar extends StatelessWidget {
         return ListenableBuilder(
           listenable: controller,
           builder: (BuildContext _, Widget? __) {
+            final bool isPlaying = controller.isPlayingProgression;
+            final Color playAccent = isPlaying
+                ? AppDarkTheme.subdominantColor
+                : AppDarkTheme.borrowedColor;
             return SafeArea(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -756,6 +762,41 @@ class KeyCenterBar extends StatelessWidget {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: playAccent.withValues(alpha: 0.18),
+                          foregroundColor: playAccent,
+                          side: BorderSide(
+                            color: playAccent.withValues(alpha: 0.6),
+                          ),
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        onPressed: controller.togglePlayProgression,
+                        icon: Icon(
+                          isPlaying
+                              ? Icons.stop_rounded
+                              : Icons.play_arrow_rounded,
+                          size: 20,
+                        ),
+                        label: Text(
+                          isPlaying
+                              ? strings.stopPlaybackLabel
+                              : strings.playAllLabel,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
                     Slider(
                       value: controller.bpm.toDouble(),
                       min: 50,
@@ -784,41 +825,40 @@ class KeyCenterBar extends StatelessWidget {
                       value: controller.arpeggioMode,
                       onChanged: (_) => controller.toggleArpeggioMode(),
                     ),
-                    if (controller.arpeggioMode)
-                      ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          isEs ? 'Estilo de arpegio' : 'Arpeggio style',
-                          style: const TextStyle(color: AppDarkTheme.textPrimary),
-                        ),
-                        trailing: OutlinedButton(
-                          onPressed: () {
-                            final List<ArpeggioPattern> values =
-                                ArpeggioPattern.values;
-                            final int nextIndex =
-                                (values.indexOf(controller.arpeggioPattern) + 1) %
-                                    values.length;
-                            controller.setArpeggioPattern(values[nextIndex]);
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        isEs ? 'Estilo de arpegio' : 'Arpeggio style',
+                        style: const TextStyle(color: AppDarkTheme.textPrimary),
+                      ),
+                      trailing: OutlinedButton(
+                        onPressed: () {
+                          final List<ArpeggioPattern> values =
+                              ArpeggioPattern.values;
+                          final int nextIndex =
+                              (values.indexOf(controller.arpeggioPattern) + 1) %
+                                  values.length;
+                          controller.setArpeggioPattern(values[nextIndex]);
+                        },
+                        child: Text(
+                          switch (controller.arpeggioPattern) {
+                            ArpeggioPattern.up => isEs ? 'Subiendo' : 'Up',
+                            ArpeggioPattern.down => isEs ? 'Bajando' : 'Down',
+                            ArpeggioPattern.upDown =>
+                              isEs ? 'Sube-Baja' : 'Up-Down',
+                            ArpeggioPattern.downUp =>
+                              isEs ? 'Baja-Sube' : 'Down-Up',
+                            ArpeggioPattern.upUp =>
+                              isEs ? 'Sube-Sube' : 'Up-Up',
+                            ArpeggioPattern.downDown =>
+                              isEs ? 'Baja-Baja' : 'Down-Down',
+                            ArpeggioPattern.random =>
+                              isEs ? 'Aleatorio' : 'Random',
                           },
-                          child: Text(
-                            switch (controller.arpeggioPattern) {
-                              ArpeggioPattern.up => isEs ? 'Subiendo' : 'Up',
-                              ArpeggioPattern.down => isEs ? 'Bajando' : 'Down',
-                              ArpeggioPattern.upDown =>
-                                isEs ? 'Sube-Baja' : 'Up-Down',
-                              ArpeggioPattern.downUp =>
-                                isEs ? 'Baja-Sube' : 'Down-Up',
-                              ArpeggioPattern.upUp =>
-                                isEs ? 'Sube-Sube' : 'Up-Up',
-                              ArpeggioPattern.downDown =>
-                                isEs ? 'Baja-Baja' : 'Down-Down',
-                              ArpeggioPattern.random =>
-                                isEs ? 'Aleatorio' : 'Random',
-                            },
-                          ),
                         ),
                       ),
+                    ),
                     if (controller.visualizerMode == VisualizerMode.guitar)
                       SwitchListTile(
                         dense: true,

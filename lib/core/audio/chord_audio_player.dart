@@ -28,6 +28,7 @@ class ChordAudioPlayer {
     required SynthInstrument instrument,
     bool arpeggio = false,
     ArpeggioPattern arpeggioPattern = ArpeggioPattern.up,
+    int bpm = 90,
   }) async {
     if (_disposed || midiNotes.isEmpty || _isTestEnvironment) {
       return;
@@ -44,7 +45,7 @@ class ChordAudioPlayer {
     final List<int> sorted = List<int>.from(midiNotes)..sort();
     final bool useCache = !(arpeggio && arpeggioPattern == ArpeggioPattern.random);
     final String cacheKey =
-        '${instrument.name}:${arpeggio ? "arp_${arpeggioPattern.name}" : "chd"}:${sorted.join(",")}';
+        '${instrument.name}:${arpeggio ? "arp_${arpeggioPattern.name}_$bpm" : "chd"}:${sorted.join(",")}';
 
     Uint8List? wavBytes = useCache ? _wavCache.remove(cacheKey) : null;
     if (wavBytes == null) {
@@ -53,6 +54,7 @@ class ChordAudioPlayer {
         instrument: instrument,
         arpeggio: arpeggio,
         arpeggioPattern: arpeggioPattern,
+        bpm: bpm,
       );
       if (useCache) {
         if (_wavCache.length >= _maxCacheEntries) {

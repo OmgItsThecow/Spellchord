@@ -39,12 +39,20 @@ class ChordSynthesizer {
   /// [GuitarSampleBank.instance.samples] if loaded) and processes the mixed
   /// chord through a warm dream-pop pedalboard chain (vintage filter, phaser,
   /// chorus, subtle flanger, and dark plate reverb).
+  /// Returns the inter-note arpeggio step duration in seconds for [bpm]
+  /// (16th-note subdivision: 15.0 / bpm).
+  static double arpeggioStepSecForBpm(int bpm) {
+    final int safeBpm = bpm.clamp(40, 240);
+    return 15.0 / safeBpm;
+  }
+
   static Uint8List synthesizeChordWav({
     required List<int> midiNotes,
     required SynthInstrument instrument,
     Map<int, Float64List>? guitarSamples,
     bool arpeggio = false,
     ArpeggioPattern arpeggioPattern = ArpeggioPattern.up,
+    int bpm = 90,
   }) {
     if (midiNotes.isEmpty) {
       return encodeWavPcm16(Float64List(0), sampleRate);
@@ -53,11 +61,12 @@ class ChordSynthesizer {
     final List<int> ordered =
         arpeggio ? _orderNotesForArpeggio(sorted, arpeggioPattern) : sorted;
     final Float64List samples = instrument == SynthInstrument.piano
-        ? _synthesizePiano(ordered, arpeggio: arpeggio)
+        ? _synthesizePiano(ordered, arpeggio: arpeggio, bpm: bpm)
         : _synthesizeElectricGuitar(
             ordered,
             guitarSamples ?? GuitarSampleBank.instance.samples,
             arpeggio: arpeggio,
+            bpm: bpm,
           );
     return encodeWavPcm16(samples, sampleRate);
   }
@@ -106,8 +115,10 @@ class ChordSynthesizer {
   static Float64List _synthesizePiano(
     List<int> notes, {
     bool arpeggio = false,
+    int bpm = 90,
   }) {
-    final double rollStepSec = arpeggio ? 0.185 : 0.009;
+    final double rollStepSec =
+        arpeggio ? arpeggioStepSecForBpm(bpm) : 0.009;
     final double durationSec = arpeggio
         ? math.max(2.15, (notes.length - 1) * rollStepSec + 1.45)
         : 2.15;
@@ -305,8 +316,10 @@ class ChordSynthesizer {
     List<int> notes,
     Map<int, Float64List> sampleBank, {
     bool arpeggio = false,
+    int bpm = 90,
   }) {
-    final double stepSec = arpeggio ? 0.185 : 0.028;
+    final double stepSec =
+        arpeggio ? arpeggioStepSecForBpm(bpm) : 0.028;
     final double durationSec = arpeggio
         ? math.max(2.40, (notes.length - 1) * stepSec + 1.55)
         : 2.40;
@@ -314,8 +327,19 @@ class ChordSynthesizer {
     const int tailFadeSamples = 2205; // ~100 ms smooth fade-out
 
     final Float64List dryMix = sampleBank.isNotEmpty
-        ? _mixSampledGuitar(notes, sampleBank, totalSamples, arpeggio: arpeggio)
-        : _mixFallbackElectricGuitar(notes, totalSamples, arpeggio: arpeggio);
+        ? _mixSampledGuitar(
+            notes,
+            sampleBank,
+            totalSamples,
+            arpeggio: arpeggio,
+            bpm: bpm,
+          )
+        : _mixFallbackElectricGuitar(
+            notes,
+            totalSamples,
+            arpeggio: arpeggio,
+            bpm: bpm,
+          );
 
     final Float64List wetMix = _applyDreamPopGuitarFx(dryMix);
     _normalizeAndFadeTail(wetMix, tailFadeSamples);
@@ -327,9 +351,11 @@ class ChordSynthesizer {
     Map<int, Float64List> sampleBank,
     int totalSamples, {
     bool arpeggio = false,
+    int bpm = 90,
   }) {
     final Float64List mix = Float64List(totalSamples);
-    final double strumStepSec = arpeggio ? 0.185 : 0.028;
+    final double strumStepSec =
+        arpeggio ? arpeggioStepSecForBpm(bpm) : 0.028;
     const int attackSamples = 110; // ~5 ms soft bloom attack
     final int lastIdx = math.max(1, notes.length - 1);
     final Iterable<int> availableMidi = sampleBank.keys;
@@ -376,11 +402,13 @@ class ChordSynthesizer {
     List<int> notes,
     int totalSamples, {
     bool arpeggio = false,
+    int bpm = 90,
   }) {
     final Float64List mix = Float64List(totalSamples);
     const int harmonicCount = 8;
     const double pluckPos = 0.23;
-    final double strumStepSec = arpeggio ? 0.185 : 0.011;
+    final double strumStepSec =
+        arpeggio ? arpeggioStepSecForBpm(bpm) : 0.011;
     const int attackSamples = 88;
     final int lastIdx = math.max(1, notes.length - 1);
 

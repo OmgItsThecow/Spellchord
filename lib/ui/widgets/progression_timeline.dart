@@ -118,28 +118,6 @@ class _ProgressionTimelineState extends State<ProgressionTimeline> {
                 children: <Widget>[
                   ExplainedControl(
                     controller: controller,
-                    explanation: strings.playChordTip,
-                    child: const SizedBox.shrink(),
-                  ),
-                  ExplainedControl(
-                    controller: controller,
-                    explanation:
-                        strings.playProgressionTip(controller.isPlayingProgression),
-                    child: _ActionPill(
-                      icon: controller.isPlayingProgression
-                          ? Icons.stop_rounded
-                          : Icons.play_arrow_rounded,
-                      label: controller.isPlayingProgression
-                          ? strings.stopPlaybackLabel
-                          : strings.playAllLabel,
-                      accent: controller.isPlayingProgression
-                          ? AppDarkTheme.subdominantColor
-                          : AppDarkTheme.borrowedColor,
-                      onTap: controller.togglePlayProgression,
-                    ),
-                  ),
-                  ExplainedControl(
-                    controller: controller,
                     explanation: strings.editSelectedTip,
                     child: _ActionPill(
                       icon: Icons.edit_outlined,

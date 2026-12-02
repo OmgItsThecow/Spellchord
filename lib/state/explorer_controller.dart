@@ -234,6 +234,7 @@ class ExplorerController extends ChangeNotifier {
             isGuitar ? SynthInstrument.guitar : SynthInstrument.piano,
         arpeggio: _arpeggioMode,
         arpeggioPattern: _arpeggioPattern,
+        bpm: _bpm,
       ),
     );
   }
