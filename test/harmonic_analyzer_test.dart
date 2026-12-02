@@ -439,11 +439,6 @@ void main() {
           await tester.tap(creditsBtn);
           await tester.pumpAndSettle();
 
-          // 3. Setup Preferences Screen -> tap "Start Exploring" (Basic + Piano)
-          final Finder startBtn = find.text('Start Exploring');
-          await tester.ensureVisible(startBtn);
-          await tester.tap(startBtn);
-          await tester.pumpAndSettle();
 
           // 4. Basic Mode (Compact Basic Helper + Guitar)
           expect(find.text('CHORD QUICK TOOLS'), findsOneWidget);
@@ -522,20 +517,13 @@ void main() {
         await tester.tap(secretEs);
         await tester.pumpAndSettle();
 
-        // 3. Verify Spanish setup screen, select Avanzado + Guitarra, and tap Comenzar
+        // 3. Lands in main workspace; switch to Avanzado + Guitarra
         final Finder advancedEs = find.text('Avanzado');
         await tester.ensureVisible(advancedEs);
         await tester.tap(advancedEs);
         await tester.pumpAndSettle();
 
-        final Finder guitarEs = find.text('Guitarra');
-        await tester.ensureVisible(guitarEs);
-        await tester.tap(guitarEs);
-        await tester.pumpAndSettle();
-
-        final Finder startEs = find.text('Comenzar');
-        await tester.ensureVisible(startEs);
-        await tester.tap(startEs);
+        controller.setVisualizerMode(VisualizerMode.guitar);
         await tester.pumpAndSettle();
 
         expect(controller.language, AppLanguage.es);
@@ -582,11 +570,6 @@ void main() {
         await tester.tap(secretLegend);
         await tester.pumpAndSettle();
 
-        // 3. Setup -> Start Exploring
-        final Finder startBtn = find.text('Start Exploring');
-        await tester.ensureVisible(startBtn);
-        await tester.tap(startBtn);
-        await tester.pumpAndSettle();
 
         // Still hidden before saving a preset
         expect(controller.isSecretRockPrimed, isTrue);

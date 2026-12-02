@@ -108,7 +108,6 @@ class ExplorerController extends ChangeNotifier {
   bool _secretRockPrimed = false;
   bool _secretImprovRevealed = false;
   bool _hasSelectedLanguage = false;
-  bool _hasCompletedSetup = false;
   ComplexityMode _complexityMode = ComplexityMode.basic;
 
   static const int _maxHistoryLength = 60;
@@ -125,7 +124,6 @@ class ExplorerController extends ChangeNotifier {
   bool get isSecretImprovRevealed => _secretImprovRevealed;
   ImprovisationInsightResult? get improvInsight => _improvInsight;
   bool get hasSelectedLanguage => _hasSelectedLanguage;
-  bool get hasCompletedSetup => _hasCompletedSetup;
   bool get canUndo => _undoStack.isNotEmpty;
   bool get canRedo => _redoStack.isNotEmpty;
 
@@ -416,20 +414,6 @@ class ExplorerController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void completeInitialSetup({
-    required ComplexityMode complexityMode,
-    required VisualizerMode visualizerMode,
-  }) {
-    _complexityMode = complexityMode;
-    _visualizerMode = visualizerMode;
-    if (_complexityMode == ComplexityMode.basic) {
-      _normalizeBasicState();
-    }
-    _hasCompletedSetup = true;
-    _activeHelpMessage = strings.defaultHelpPrompt;
-    _recompute();
-    notifyListeners();
-  }
 
   void toggleLanguage() {
     _language =

@@ -15,7 +15,6 @@ import '../widgets/secret_improv_panel.dart';
 import '../widgets/voice_leading_panel.dart';
 import 'credits_intro_screen.dart';
 import 'language_selector_screen.dart';
-import 'setup_preferences_screen.dart';
 
 /// Main responsive workspace uniting Key Center controls, Progression Timeline,
 /// Voice Leading & Modal Interchange inspectors, and Piano/Guitar visualizers.
@@ -59,11 +58,6 @@ class _ExplorerWorkspaceState extends State<ExplorerWorkspace> {
         } else if (!widget.controller.hasDismissedCredits) {
           activeScreen = CreditsIntroScreen(
             key: const ValueKey<String>('onboarding_credits'),
-            controller: widget.controller,
-          );
-        } else if (!widget.controller.hasCompletedSetup) {
-          activeScreen = SetupPreferencesScreen(
-            key: const ValueKey<String>('onboarding_setup'),
             controller: widget.controller,
           );
         } else {
