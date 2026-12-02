@@ -13,6 +13,7 @@ import '../../state/explorer_controller.dart';
 import '../theme/dark_theme.dart';
 import 'chord_builder_sheet.dart';
 import 'explained_control.dart';
+import 'key_center_bar.dart';
 
 /// Horizontal interactive timeline of chords adapting between Basic Mode
 /// (note names & plain-language roles) and Advanced Mode (Roman numerals & voicings).
@@ -116,44 +117,105 @@ class _ProgressionTimelineState extends State<ProgressionTimeline> {
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
+                  // Big Split Playback Button: [ Play All / Stop | Mix ]
                   ExplainedControl(
                     controller: controller,
-                    explanation: strings.editSelectedTip,
-                    child: _ActionPill(
-                      icon: Icons.edit_outlined,
-                      label: strings.editSelectedLabel,
-                      accent: AppDarkTheme.textSecondary,
-                      onTap: () async {
-                        final ChordSpec? current = controller.selectedChord;
-                        if (current == null) {
-                          return;
-                        }
-                        final ChordSpec? edited = await showChordBuilderDialog(
-                          context: context,
-                          strings: strings,
-                          isBasicMode: isBasic,
-                          initialChord: current,
-                          preferFlat: preferFlat,
-                        );
-                        if (edited != null) {
-                          controller.updateChordAt(
-                            controller.selectedChordIndex,
-                            edited,
-                          );
-                        }
-                      },
+                    explanation: strings
+                        .playProgressionTip(controller.isPlayingProgression),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: (controller.isPlayingProgression
+                                ? AppDarkTheme.subdominantColor
+                                : AppDarkTheme.borrowedColor)
+                            .withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: (controller.isPlayingProgression
+                                  ? AppDarkTheme.subdominantColor
+                                  : AppDarkTheme.borrowedColor)
+                              .withValues(alpha: 0.55),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          InkWell(
+                            onTap: controller.togglePlayProgression,
+                            borderRadius: const BorderRadius.horizontal(
+                              left: Radius.circular(9),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  Icon(
+                                    controller.isPlayingProgression
+                                        ? Icons.stop_rounded
+                                        : Icons.play_arrow_rounded,
+                                    size: 18,
+                                    color: controller.isPlayingProgression
+                                        ? AppDarkTheme.subdominantColor
+                                        : AppDarkTheme.borrowedColor,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    controller.isPlayingProgression
+                                        ? strings.stopPlaybackLabel
+                                        : strings.playAllLabel,
+                                    style: TextStyle(
+                                      color: controller.isPlayingProgression
+                                          ? AppDarkTheme.subdominantColor
+                                          : AppDarkTheme.borrowedColor,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Container(
+                            width: 1,
+                            height: 22,
+                            color: AppDarkTheme.borderSubtle,
+                          ),
+                          InkWell(
+                            onTap: () =>
+                                showMixAccompanimentSheet(context, controller),
+                            borderRadius: const BorderRadius.horizontal(
+                              right: Radius.circular(9),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              child: Text(
+                                controller.language == AppLanguage.es
+                                    ? 'Mezcla'
+                                    : 'Mix',
+                                style: const TextStyle(
+                                  color: AppDarkTheme.textPrimary,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
+
+                  // Big + Add Chord button
                   ExplainedControl(
                     controller: controller,
                     explanation: strings.addChordTip,
-                    child: _ActionPill(
-                      icon: Icons.add_rounded,
-                      label: strings.addChordLabel,
-                      accent: AppDarkTheme.accentFor(
-                        isPiano:
-                            controller.visualizerMode == VisualizerMode.piano,
-                      ),
+                    child: InkWell(
                       onTap: () async {
                         final ChordSpec? created = await showChordBuilderDialog(
                           context: context,
@@ -165,21 +227,84 @@ class _ProgressionTimelineState extends State<ProgressionTimeline> {
                           controller.addChord(created);
                         }
                       },
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppDarkTheme.accentFor(
+                            isPiano: controller.visualizerMode ==
+                                VisualizerMode.piano,
+                          ).withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: AppDarkTheme.accentFor(
+                              isPiano: controller.visualizerMode ==
+                                  VisualizerMode.piano,
+                            ).withValues(alpha: 0.55),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Icon(
+                              Icons.add_rounded,
+                              size: 18,
+                              color: AppDarkTheme.accentFor(
+                                isPiano: controller.visualizerMode ==
+                                    VisualizerMode.piano,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              strings.addChordLabel,
+                              style: TextStyle(
+                                color: AppDarkTheme.accentFor(
+                                  isPiano: controller.visualizerMode ==
+                                      VisualizerMode.piano,
+                                ),
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                  if (!isBasic && progression.length > 1)
-                    ExplainedControl(
-                      controller: controller,
-                      explanation: strings.shuffleChordsTip,
-                      child: _ActionPill(
-                        icon: Icons.shuffle_rounded,
-                        label: strings.shuffleChordsLabel,
-                        accent: controller.visualizerMode ==
-                                VisualizerMode.piano
-                            ? AppDarkTheme.tonicColor
-                            : AppDarkTheme.pelicanPink,
-                        onTap: controller.shuffleProgression,
-                      ),
+
+                  // Contextual Undo / Redo (only shown when history exists)
+                  if (controller.canUndo || controller.canRedo)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        if (controller.canUndo)
+                          IconButton(
+                            onPressed: controller.undo,
+                            tooltip: controller.language == AppLanguage.es
+                                ? 'Deshacer'
+                                : 'Undo',
+                            icon: const Icon(
+                              Icons.undo_rounded,
+                              size: 18,
+                              color: AppDarkTheme.textSecondary,
+                            ),
+                          ),
+                        if (controller.canRedo)
+                          IconButton(
+                            onPressed: controller.redo,
+                            tooltip: controller.language == AppLanguage.es
+                                ? 'Rehacer'
+                                : 'Redo',
+                            icon: const Icon(
+                              Icons.redo_rounded,
+                              size: 18,
+                              color: AppDarkTheme.textSecondary,
+                            ),
+                          ),
+                      ],
                     ),
                   if (WindowsMidiDrag.isSupported)
                     ExplainedControl(
@@ -854,50 +979,6 @@ class _TransitionConnector extends StatelessWidget {
   }
 }
 
-class _ActionPill extends StatelessWidget {
-  const _ActionPill({
-    required this.icon,
-    required this.label,
-    required this.accent,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color accent;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(7),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-        decoration: BoxDecoration(
-          color: AppDarkTheme.cardSurface,
-          borderRadius: BorderRadius.circular(7),
-          border: Border.all(color: AppDarkTheme.borderSubtle),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(icon, size: 14, color: accent),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                color: accent,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 class _TinyIconButton extends StatelessWidget {
   const _TinyIconButton({

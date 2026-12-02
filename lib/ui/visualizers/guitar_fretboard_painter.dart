@@ -74,13 +74,6 @@ class _GuitarFretboardVisualizerState extends State<GuitarFretboardVisualizer> {
     final bool isBasic = controller.isBasicMode;
     final AppStrings strings = controller.strings;
 
-    final List<GuitarStringMaskPreset> visibleMaskPresets = isBasic
-        ? const <GuitarStringMaskPreset>[
-            GuitarStringMaskPreset.allSix,
-            GuitarStringMaskPreset.topFour,
-          ]
-        : GuitarStringMaskPreset.presetsForSixStrings;
-
     final int prevIndex = controller.selectedChordIndex - 1;
     final Set<int> prevMidiSet = (prevIndex >= 0 &&
             prevIndex < controller.guitarVoicings.length)
@@ -90,154 +83,6 @@ class _GuitarFretboardVisualizerState extends State<GuitarFretboardVisualizer> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // Tuning & String-Filtering Mask Controls (single scrollable strip)
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              if (!isBasic) ...<Widget>[
-                // Tuning presets (Advanced Mode)
-                Text(
-                  strings.guitarTuningLabel,
-                  style: const TextStyle(
-                    color: AppDarkTheme.textMuted,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.6,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                ExplainedControl(
-                  controller: controller,
-                  explanation: strings.guitarTuningTip,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 195),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppDarkTheme.bgWorkspace,
-                        borderRadius: BorderRadius.circular(7),
-                        border: Border.all(color: AppDarkTheme.borderSubtle),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          isExpanded: true,
-                          hint: const Text(
-                            'Custom / Preset',
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: AppDarkTheme.textPrimary,
-                              fontSize: 11.5,
-                            ),
-                          ),
-                          value: _matchingPresetName(tuning),
-                          isDense: true,
-                          dropdownColor: AppDarkTheme.cardElevated,
-                          style: const TextStyle(
-                            color: AppDarkTheme.textPrimary,
-                            fontSize: 11.5,
-                          ),
-                          items: GuitarTuningPreset.all
-                              .map(
-                                (GuitarTuningPreset p) =>
-                                    DropdownMenuItem<String>(
-                                  value: p.name,
-                                  child: Text(
-                                    p.name,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (String? presetName) {
-                            if (presetName == null) {
-                              return;
-                            }
-                            final GuitarTuningPreset preset =
-                                GuitarTuningPreset.all.firstWhere(
-                              (GuitarTuningPreset p) => p.name == presetName,
-                            );
-                            controller.applyGuitarTuningPreset(
-                              preset.openStringMidi,
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-              ],
-
-              // String-mask quick presets
-              Text(
-                isBasic
-                    ? strings.guitarMaskBasicLabel
-                    : strings.guitarMaskLabel,
-                style: const TextStyle(
-                  color: AppDarkTheme.textMuted,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.6,
-                ),
-              ),
-              const SizedBox(width: 6),
-              ...visibleMaskPresets.map(
-                (GuitarStringMaskPreset preset) {
-                  final bool isSelected = _masksEqual(mask, preset.mask);
-                  final String label = strings.maskPresetLabel(preset.label);
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ExplainedControl(
-                      controller: controller,
-                      explanation: strings.maskPresetTip(label),
-                      child: InkWell(
-                        onTap: () =>
-                            controller.applyGuitarStringMaskPreset(preset.mask),
-                        borderRadius: BorderRadius.circular(6),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppDarkTheme.tonicColor
-                                    .withValues(alpha: 0.16)
-                                : AppDarkTheme.bgWorkspace,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: isSelected
-                                  ? AppDarkTheme.tonicColor
-                                  : AppDarkTheme.borderSubtle,
-                            ),
-                          ),
-                          child: Text(
-                            label,
-                            style: TextStyle(
-                              color: isSelected
-                                  ? AppDarkTheme.tonicColor
-                                  : AppDarkTheme.textSecondary,
-                              fontSize: 11,
-                              fontWeight: isSelected
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
 
         // Responsive Fretboard Workspace:
         // Wide (>=600): left string column + full 14-fret neck
@@ -731,35 +576,6 @@ class _GuitarFretboardVisualizerState extends State<GuitarFretboardVisualizer> {
     );
   }
 
-  static String? _matchingPresetName(List<int> tuning) {
-    for (final GuitarTuningPreset p in GuitarTuningPreset.all) {
-      if (p.openStringMidi.length == tuning.length) {
-        bool eq = true;
-        for (int i = 0; i < tuning.length; i++) {
-          if (p.openStringMidi[i] != tuning[i]) {
-            eq = false;
-            break;
-          }
-        }
-        if (eq) {
-          return p.name;
-        }
-      }
-    }
-    return null;
-  }
-
-  static bool _masksEqual(List<bool> a, List<bool> b) {
-    if (a.length != b.length) {
-      return false;
-    }
-    for (int i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) {
-        return false;
-      }
-    }
-    return true;
-  }
 }
 
 class _SmallTuneStepBtn extends StatelessWidget {
