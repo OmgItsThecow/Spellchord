@@ -1,5 +1,7 @@
 package com.sniffingwizard.spellchord
 
+import android.app.ActivityManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -21,6 +23,15 @@ class MainActivity : FlutterActivity() {
             "com.sniffingwizard.spellchord/updater"
         ).setMethodCallHandler { call, result ->
             when (call.method) {
+                "isLowRamDevice" -> {
+                    val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                    val memInfo = ActivityManager.MemoryInfo()
+                    am?.getMemoryInfo(memInfo)
+                    val isLowRam = (am?.isLowRamDevice == true) ||
+                        memInfo.lowMemory ||
+                        (memInfo.totalMem in 1L..(3L * 1024L * 1024L * 1024L))
+                    result.success(isLowRam)
+                }
                 "isAppInstalled" -> {
                     val pkg = call.argument<String>("packageName")
                     if (pkg.isNullOrBlank()) {

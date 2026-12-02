@@ -34,6 +34,7 @@ class ChordAudioPlayer {
     CowdrumsGroove? drumGroove,
     CowdrumsKit drumKit = CowdrumsKit.room,
     double drumVolume = 0.72,
+    bool lowMemoryMode = false,
   }) async {
     if (_disposed || midiNotes.isEmpty || _isTestEnvironment) {
       return;
@@ -49,11 +50,12 @@ class ChordAudioPlayer {
 
     final List<int> sorted = List<int>.from(midiNotes)..sort();
     final bool useCache = !(arpeggio && arpeggioPattern == ArpeggioPattern.random);
+    final int maxEntries = lowMemoryMode ? 6 : _maxCacheEntries;
     final String drumKey = drumGroove != null
         ? ':drm_${drumGroove.id}_${drumKit.name}_${(drumVolume * 20).round()}_${bpm}_$beats'
         : '';
     final String cacheKey =
-        '${instrument.name}:${arpeggio ? "arp_${arpeggioPattern.name}_${bpm}_$beats" : "chd"}$drumKey:${sorted.join(",")}';
+        '${instrument.name}:${lowMemoryMode ? "lm_" : ""}${arpeggio ? "arp_${arpeggioPattern.name}_${bpm}_$beats" : "chd"}$drumKey:${sorted.join(",")}';
 
     Uint8List? wavBytes = useCache ? _wavCache.remove(cacheKey) : null;
     if (wavBytes == null) {
@@ -67,9 +69,10 @@ class ChordAudioPlayer {
         drumGroove: drumGroove,
         drumKit: drumKit,
         drumVolume: drumVolume,
+        lowMemoryMode: lowMemoryMode,
       );
       if (useCache) {
-        if (_wavCache.length >= _maxCacheEntries) {
+        while (_wavCache.length >= maxEntries) {
           _wavCache.remove(_wavCache.keys.first);
         }
         _wavCache[cacheKey] = wavBytes;

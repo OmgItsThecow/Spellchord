@@ -58,6 +58,7 @@ class ChordSynthesizer {
     CowdrumsGroove? drumGroove,
     CowdrumsKit drumKit = CowdrumsKit.room,
     double drumVolume = 0.72,
+    bool lowMemoryMode = false,
   }) {
     if (midiNotes.isEmpty) {
       return encodeWavPcm16(Float64List(0), sampleRate);
@@ -75,6 +76,7 @@ class ChordSynthesizer {
             arpeggio: arpeggio,
             bpm: bpm,
             minDurationSec: minBarSec,
+            lowMemoryMode: lowMemoryMode,
           )
         : _synthesizeElectricGuitar(
             ordered,
@@ -82,6 +84,7 @@ class ChordSynthesizer {
             arpeggio: arpeggio,
             bpm: bpm,
             minDurationSec: minBarSec,
+            lowMemoryMode: lowMemoryMode,
           );
 
     if (drumGroove != null && drumVolume > 0.001) {
@@ -171,6 +174,7 @@ class ChordSynthesizer {
     bool arpeggio = false,
     int bpm = 90,
     double? minDurationSec,
+    bool lowMemoryMode = false,
   }) {
     final double rollStepSec =
         arpeggio ? arpeggioStepSecForBpm(bpm) : 0.009;
@@ -183,7 +187,9 @@ class ChordSynthesizer {
     final Float64List dryMix = Float64List(totalSamples);
 
     // Warm felt / vintage electric piano harmonic profile.
-    const List<double> harmonics = <double>[1.0, 0.36, 0.16, 0.07, 0.03];
+    final List<double> harmonics = lowMemoryMode
+        ? const <double>[1.0, 0.36, 0.16]
+        : const <double>[1.0, 0.36, 0.16, 0.07, 0.03];
     const int attackSamples = 264; // ~12 ms soft felt hammer attack
     const int tailFadeSamples = 2205; // ~100 ms smooth fade-out
     final int lastIdx = math.max(1, notes.length - 1);
@@ -221,7 +227,8 @@ class ChordSynthesizer {
       }
     }
 
-    final Float64List wetMix = _applyLoFiDreamPopPianoFx(dryMix);
+    final Float64List wetMix =
+        lowMemoryMode ? dryMix : _applyLoFiDreamPopPianoFx(dryMix);
     _normalizeAndFadeTail(wetMix, tailFadeSamples);
     return wetMix;
   }
@@ -377,6 +384,7 @@ class ChordSynthesizer {
     bool arpeggio = false,
     int bpm = 90,
     double? minDurationSec,
+    bool lowMemoryMode = false,
   }) {
     final double stepSec =
         arpeggio ? arpeggioStepSecForBpm(bpm) : 0.028;
@@ -403,7 +411,8 @@ class ChordSynthesizer {
             bpm: bpm,
           );
 
-    final Float64List wetMix = _applyDreamPopGuitarFx(dryMix);
+    final Float64List wetMix =
+        lowMemoryMode ? dryMix : _applyDreamPopGuitarFx(dryMix);
     _normalizeAndFadeTail(wetMix, tailFadeSamples);
     return wetMix;
   }

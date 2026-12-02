@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../core/audio/chord_audio_player.dart';
 import '../core/audio/chord_synthesizer.dart';
@@ -41,6 +42,7 @@ class ExplorerController extends ChangeNotifier {
       _initUserPresets();
     }
     _initCowdrumsDetection();
+    _initLowMemoryDetection();
   }
 
   static const List<String> presetNames = <String>[
@@ -74,6 +76,7 @@ class ExplorerController extends ChangeNotifier {
   CowdrumsKit _cowdrumsKit = CowdrumsEngine.grooves.first.recommendedKit;
   double _drumVolume = 0.72;
   bool _userCustomizedDrumGroove = false;
+  bool _lowMemoryMode = false;
 
   final Map<String, List<ChordSpec>> _userPresets = <String, List<ChordSpec>>{};
   String? _activePresetName;
@@ -250,6 +253,7 @@ class ExplorerController extends ChangeNotifier {
             : null,
         drumKit: _cowdrumsKit,
         drumVolume: _drumVolume,
+        lowMemoryMode: _lowMemoryMode,
       ),
     );
   }
@@ -302,6 +306,22 @@ class ExplorerController extends ChangeNotifier {
   CowdrumsGroove get cowdrumsGroove => _cowdrumsGroove;
   CowdrumsKit get cowdrumsKit => _cowdrumsKit;
   double get drumVolume => _drumVolume;
+  bool get lowMemoryMode => _lowMemoryMode;
+
+  Future<void> _initLowMemoryDetection() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+    try {
+      const MethodChannel channel =
+          MethodChannel('com.sniffingwizard.spellchord/updater');
+      final bool? isLow = await channel.invokeMethod<bool>('isLowRamDevice');
+      if (isLow == true && !_lowMemoryMode) {
+        _lowMemoryMode = true;
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
 
   Future<void> _initCowdrumsDetection() async {
     final bool installed = await CowdrumsDetector.isInstalled();
