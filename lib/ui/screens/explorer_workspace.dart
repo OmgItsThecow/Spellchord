@@ -139,7 +139,10 @@ class _ExplorerWorkspaceState extends State<ExplorerWorkspace> {
                               Padding(
                                 padding: const EdgeInsets.only(top: 12),
                                 child: SizedBox(
-                                  height: 470,
+                                  height: widget.controller.visualizerMode ==
+                                          VisualizerMode.piano
+                                      ? 310
+                                      : 470,
                                   child: VisualizerContainer(
                                     controller: widget.controller,
                                   ),

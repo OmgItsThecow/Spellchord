@@ -14,6 +14,7 @@ import '../theme/dark_theme.dart';
 import 'chord_builder_sheet.dart';
 import 'explained_control.dart';
 import 'key_center_bar.dart';
+import 'progression_fullscreen_sheet.dart';
 
 /// Horizontal interactive timeline of chords adapting between Basic Mode
 /// (note names & plain-language roles) and Advanced Mode (Roman numerals & voicings).
@@ -274,7 +275,6 @@ class _ProgressionTimelineState extends State<ProgressionTimeline> {
                       ),
                     ),
                   ),
-
                   // Contextual Undo / Redo (only shown when history exists)
                   if (controller.canUndo || controller.canRedo)
                     Row(
@@ -368,6 +368,51 @@ class _ProgressionTimelineState extends State<ProgressionTimeline> {
                         ),
                       ),
                     ),
+                  ExplainedControl(
+                    controller: controller,
+                    explanation: strings.fullscreenProgressionTip,
+                    child: InkWell(
+                      onTap: () => showProgressionFullscreenDialog(
+                        context: context,
+                        controller: controller,
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppDarkTheme.commonToneHighlight
+                              .withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: AppDarkTheme.commonToneHighlight
+                                .withValues(alpha: 0.48),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            const Icon(
+                              Icons.fullscreen_rounded,
+                              size: 18,
+                              color: AppDarkTheme.commonToneHighlight,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              strings.fullscreenProgressionLabel,
+                              style: const TextStyle(
+                                color: AppDarkTheme.commonToneHighlight,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ],

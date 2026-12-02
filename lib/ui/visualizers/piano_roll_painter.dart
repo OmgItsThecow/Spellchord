@@ -240,31 +240,40 @@ class _PianoKeyboardVisualizerState extends State<PianoKeyboardVisualizer> {
             ),
             const SizedBox(height: 8),
 
-            // Scalable CustomPainter keyboard
+            // Scalable CustomPainter keyboard (compact, natural key proportions)
             Expanded(
               child: LayoutBuilder(
                 builder: (BuildContext context, BoxConstraints constraints) {
+                  final double targetHeight =
+                      math.min(constraints.maxHeight, 178.0);
                   final Size canvasSize =
-                      Size(constraints.maxWidth, constraints.maxHeight);
-                  return GestureDetector(
-                    onTapDown: (TapDownDetails details) => _handleKeyTap(
-                      details.localPosition,
-                      canvasSize,
-                      startMidi,
-                      keyCount,
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: CustomPaint(
-                        size: canvasSize,
-                        painter: PianoKeyboardPainter(
-                          startMidi: startMidi,
-                          keyCount: keyCount,
-                          activeVoicing: voicing,
-                          previousVoicing: prevVoicing,
-                          chord: chord,
-                          preferFlat: preferFlat,
-                          isBasicMode: isBasic,
+                      Size(constraints.maxWidth, targetHeight);
+                  return Align(
+                    alignment: Alignment.topCenter,
+                    child: SizedBox(
+                      width: canvasSize.width,
+                      height: canvasSize.height,
+                      child: GestureDetector(
+                        onTapDown: (TapDownDetails details) => _handleKeyTap(
+                          details.localPosition,
+                          canvasSize,
+                          startMidi,
+                          keyCount,
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: CustomPaint(
+                            size: canvasSize,
+                            painter: PianoKeyboardPainter(
+                              startMidi: startMidi,
+                              keyCount: keyCount,
+                              activeVoicing: voicing,
+                              previousVoicing: prevVoicing,
+                              chord: chord,
+                              preferFlat: preferFlat,
+                              isBasicMode: isBasic,
+                            ),
+                          ),
                         ),
                       ),
                     ),

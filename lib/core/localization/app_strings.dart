@@ -695,4 +695,13 @@ class AppStrings {
   String get shuffleChordsTip => isEs
       ? 'Intercambiar aleatoriamente el orden de los acordes en la progresión.'
       : 'Randomly swap the positions of the chords in the progression.';
+
+  String get fullscreenProgressionLabel =>
+      isEs ? 'Pantalla Completa' : 'Fullscreen';
+
+  String get fullscreenProgressionTip => isEs
+      ? 'Expandir la progresión a pantalla completa para ver cada acorde con su diagrama de teclado o diapasón.'
+      : 'Expand the chord progression fullscreen to view each chord with its keyboard or fretboard diagram.';
+
+  String get closeFullscreenLabel => isEs ? 'Cerrar' : 'Close';
 }
