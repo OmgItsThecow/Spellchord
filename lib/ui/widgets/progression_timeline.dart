@@ -114,7 +114,7 @@ class _ProgressionTimelineState extends State<ProgressionTimeline> {
                 ],
               ),
               Wrap(
-                spacing: 8,
+                spacing: 6,
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
@@ -371,44 +371,30 @@ class _ProgressionTimelineState extends State<ProgressionTimeline> {
                   ExplainedControl(
                     controller: controller,
                     explanation: strings.fullscreenProgressionTip,
-                    child: InkWell(
-                      onTap: () => showProgressionFullscreenDialog(
-                        context: context,
-                        controller: controller,
-                      ),
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 11,
-                          vertical: 8,
+                    child: Tooltip(
+                      message: strings.fullscreenProgressionLabel,
+                      child: InkWell(
+                        onTap: () => showProgressionFullscreenDialog(
+                          context: context,
+                          controller: controller,
                         ),
-                        decoration: BoxDecoration(
-                          color: AppDarkTheme.commonToneHighlight
-                              .withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
                             color: AppDarkTheme.commonToneHighlight
-                                .withValues(alpha: 0.48),
+                                .withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: AppDarkTheme.commonToneHighlight
+                                  .withValues(alpha: 0.48),
+                            ),
                           ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            const Icon(
-                              Icons.fullscreen_rounded,
-                              size: 18,
-                              color: AppDarkTheme.commonToneHighlight,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              strings.fullscreenProgressionLabel,
-                              style: const TextStyle(
-                                color: AppDarkTheme.commonToneHighlight,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
+                          child: const Icon(
+                            Icons.fullscreen_rounded,
+                            size: 18,
+                            color: AppDarkTheme.commonToneHighlight,
+                          ),
                         ),
                       ),
                     ),
