@@ -887,7 +887,7 @@ class GuitarFretboardPainter extends CustomPainter {
       final bool isCommon = previousMidiSet.contains(midi);
 
       final Color fillColor = isBassOrRoot
-          ? AppDarkTheme.rootNoteHighlight
+          ? AppDarkTheme.rootNoteAccent(isPiano: false)
           : AppDarkTheme.upperNoteHighlight;
 
       final double cx = f == 0 ? openCenterX : fretCenterX(f);

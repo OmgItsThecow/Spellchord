@@ -927,7 +927,7 @@ class _ChordCard extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: (i == 0
-                                ? AppDarkTheme.rootNoteHighlight
+                                ? AppDarkTheme.rootNoteAccent(isPiano: isPiano)
                                 : upperNoteColor)
                             .withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(4),
@@ -945,7 +945,7 @@ class _ChordCard extends StatelessWidget {
                               ),
                         style: TextStyle(
                           color: i == 0
-                              ? AppDarkTheme.rootNoteHighlight
+                              ? AppDarkTheme.rootNoteAccent(isPiano: isPiano)
                               : upperNoteColor,
                           fontSize: isCompact
                               ? (isBasicMode ? 10.5 : 10.0)

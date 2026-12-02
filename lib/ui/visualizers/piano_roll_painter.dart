@@ -371,7 +371,7 @@ class PianoKeyboardPainter extends CustomPainter {
 
       final Color fillColor;
       if (isBassOrRoot) {
-        fillColor = AppDarkTheme.rootNoteHighlight.withValues(alpha: 0.90);
+        fillColor = AppDarkTheme.rootNoteAccent(isPiano: true).withValues(alpha: 0.90);
       } else if (isActive) {
         fillColor = AppDarkTheme.pelicanPink.withValues(alpha: 0.85);
       } else {
@@ -443,7 +443,7 @@ class PianoKeyboardPainter extends CustomPainter {
 
       final Color fillColor;
       if (isBassOrRoot) {
-        fillColor = AppDarkTheme.rootNoteHighlight;
+        fillColor = AppDarkTheme.rootNoteAccent(isPiano: true);
       } else if (isActive) {
         fillColor = AppDarkTheme.pelicanPink;
       } else {

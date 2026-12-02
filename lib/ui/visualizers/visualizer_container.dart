@@ -171,7 +171,7 @@ class VisualizerContainer extends StatelessWidget {
                   runSpacing: 4,
                   children: <Widget>[
                     _LegendDot(
-                      color: AppDarkTheme.rootNoteHighlight,
+                      color: AppDarkTheme.rootNoteAccent(isPiano: isPiano),
                       label: strings.bassRootLegend,
                     ),
                     _LegendDot(

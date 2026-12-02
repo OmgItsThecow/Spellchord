@@ -20,7 +20,7 @@ class AppDarkTheme {
   // Muted harmonic function accents
   static const Color tonicColor = Color(0xFF4FD1C5);
   static const Color pelicanPink = Color(0xFFF28BA8);
-  static const Color subdominantColor = Color(0xFFF6AD55);
+  static const Color subdominantColor = Color(0xFF68D391);
   static const Color dominantColor = Color(0xFFFC8181);
   static const Color secondaryDomColor = Color(0xFFB794F4);
   static const Color diminishedPassingColor = Color(0xFFF687B3);
@@ -28,13 +28,18 @@ class AppDarkTheme {
   static const Color chromaticColor = Color(0xFF9F7AEA);
 
   // Visualizer note role colors
-  static const Color rootNoteHighlight = Color(0xFFF6AD55);
+  static const Color rootNoteHighlight = pelicanPink;
   static const Color upperNoteHighlight = Color(0xFF4FD1C5);
   static const Color commonToneHighlight = Color(0xFF68D391);
 
   /// Primary UI accent: Pelican Pink in Piano Mode, Teal in Guitar Mode.
   static Color accentFor({required bool isPiano}) =>
       isPiano ? pelicanPink : tonicColor;
+
+  /// Root / bass note emphasis: opposite of the active instrument mode color
+  /// (Teal/Green in Piano Mode, Pelican Pink in Guitar Mode).
+  static Color rootNoteAccent({required bool isPiano}) =>
+      isPiano ? tonicColor : pelicanPink;
 
   static Color colorForCategory(
     HarmonicCategory category, {

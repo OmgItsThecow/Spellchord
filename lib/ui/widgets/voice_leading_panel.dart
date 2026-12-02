@@ -263,14 +263,19 @@ class VoiceLeadingPanel extends StatelessWidget {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: AppDarkTheme.rootNoteHighlight
-                                        .withValues(alpha: 0.15),
+                                    color: AppDarkTheme.rootNoteAccent(
+                                      isPiano: controller.visualizerMode ==
+                                          VisualizerMode.piano,
+                                    ).withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
                                     strings.bassNoteBadge(bassName),
-                                    style: const TextStyle(
-                                      color: AppDarkTheme.rootNoteHighlight,
+                                    style: TextStyle(
+                                      color: AppDarkTheme.rootNoteAccent(
+                                        isPiano: controller.visualizerMode ==
+                                            VisualizerMode.piano,
+                                      ),
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -443,7 +448,11 @@ class VoiceLeadingPanel extends StatelessWidget {
                                   voiceName,
                                   style: TextStyle(
                                     color: isBass
-                                        ? AppDarkTheme.rootNoteHighlight
+                                        ? AppDarkTheme.rootNoteAccent(
+                                            isPiano:
+                                                controller.visualizerMode ==
+                                                    VisualizerMode.piano,
+                                          )
                                         : AppDarkTheme.textSecondary,
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
