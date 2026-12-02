@@ -6,6 +6,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
 import 'chord_synthesizer.dart';
+import 'cowdrums_engine.dart';
 import 'guitar_sample_bank.dart';
 
 /// Cross-platform audio playback wrapper for synthesized piano and sampled
@@ -30,6 +31,9 @@ class ChordAudioPlayer {
     ArpeggioPattern arpeggioPattern = ArpeggioPattern.up,
     int bpm = 90,
     int beats = 4,
+    CowdrumsGroove? drumGroove,
+    CowdrumsKit drumKit = CowdrumsKit.room,
+    double drumVolume = 0.72,
   }) async {
     if (_disposed || midiNotes.isEmpty || _isTestEnvironment) {
       return;
@@ -45,8 +49,11 @@ class ChordAudioPlayer {
 
     final List<int> sorted = List<int>.from(midiNotes)..sort();
     final bool useCache = !(arpeggio && arpeggioPattern == ArpeggioPattern.random);
+    final String drumKey = drumGroove != null
+        ? ':drm_${drumGroove.id}_${drumKit.name}_${(drumVolume * 20).round()}_${bpm}_$beats'
+        : '';
     final String cacheKey =
-        '${instrument.name}:${arpeggio ? "arp_${arpeggioPattern.name}_${bpm}_$beats" : "chd"}:${sorted.join(",")}';
+        '${instrument.name}:${arpeggio ? "arp_${arpeggioPattern.name}_${bpm}_$beats" : "chd"}$drumKey:${sorted.join(",")}';
 
     Uint8List? wavBytes = useCache ? _wavCache.remove(cacheKey) : null;
     if (wavBytes == null) {
@@ -57,6 +64,9 @@ class ChordAudioPlayer {
         arpeggioPattern: arpeggioPattern,
         bpm: bpm,
         beats: beats,
+        drumGroove: drumGroove,
+        drumKit: drumKit,
+        drumVolume: drumVolume,
       );
       if (useCache) {
         if (_wavCache.length >= _maxCacheEntries) {

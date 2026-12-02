@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../core/audio/chord_audio_player.dart';
 import '../core/audio/chord_synthesizer.dart';
+import '../core/audio/cowdrums_engine.dart';
 import '../core/engine/guitar_voicing_solver.dart';
 import '../core/engine/harmonic_analyzer.dart';
 import '../core/engine/improvisation_scale_engine.dart';
@@ -18,6 +19,7 @@ import '../core/models/interval_profile.dart';
 import '../core/models/midi_pitch.dart';
 import '../core/models/scale_mode.dart';
 import '../core/storage/preset_storage.dart';
+import '../services/cowdrums_detector.dart';
 
 enum VisualizerMode {
   piano,
@@ -38,6 +40,7 @@ class ExplorerController extends ChangeNotifier {
     if (loadPersistedPresets) {
       _initUserPresets();
     }
+    _initCowdrumsDetection();
   }
 
   static const List<String> presetNames = <String>[
@@ -65,6 +68,12 @@ class ExplorerController extends ChangeNotifier {
   ArpeggioPattern _arpeggioPattern = ArpeggioPattern.up;
   bool _leftHandedFretboard = false;
   bool _showRomanNumerals = true;
+  bool _isCowdrumsInstalled = false;
+  bool _drumsEnabled = false;
+  CowdrumsGroove _cowdrumsGroove = CowdrumsEngine.grooves.first;
+  CowdrumsKit _cowdrumsKit = CowdrumsEngine.grooves.first.recommendedKit;
+  double _drumVolume = 0.72;
+  bool _userCustomizedDrumGroove = false;
 
   final Map<String, List<ChordSpec>> _userPresets = <String, List<ChordSpec>>{};
   String? _activePresetName;
@@ -236,6 +245,11 @@ class ExplorerController extends ChangeNotifier {
         arpeggioPattern: _arpeggioPattern,
         bpm: _bpm,
         beats: beatsForChord(_selectedChordIndex),
+        drumGroove: (_isCowdrumsInstalled && _drumsEnabled)
+            ? _cowdrumsGroove
+            : null,
+        drumKit: _cowdrumsKit,
+        drumVolume: _drumVolume,
       ),
     );
   }
@@ -283,6 +297,63 @@ class ExplorerController extends ChangeNotifier {
   ArpeggioPattern get arpeggioPattern => _arpeggioPattern;
   bool get leftHandedFretboard => _leftHandedFretboard;
   bool get showRomanNumerals => _showRomanNumerals;
+  bool get isCowdrumsInstalled => _isCowdrumsInstalled;
+  bool get drumsEnabled => _drumsEnabled;
+  CowdrumsGroove get cowdrumsGroove => _cowdrumsGroove;
+  CowdrumsKit get cowdrumsKit => _cowdrumsKit;
+  double get drumVolume => _drumVolume;
+
+  Future<void> _initCowdrumsDetection() async {
+    final bool installed = await CowdrumsDetector.isInstalled();
+    if (installed != _isCowdrumsInstalled) {
+      _isCowdrumsInstalled = installed;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> recheckCowdrumsInstalled() async {
+    final bool installed = await CowdrumsDetector.isInstalled();
+    _isCowdrumsInstalled = installed;
+    notifyListeners();
+    return installed;
+  }
+
+  void toggleDrumsEnabled() {
+    if (!_isCowdrumsInstalled) return;
+    _drumsEnabled = !_drumsEnabled;
+    notifyListeners();
+  }
+
+  void cycleCowdrumsGroove() {
+    final List<CowdrumsGroove> all = CowdrumsEngine.grooves;
+    final int idx = all.indexWhere((CowdrumsGroove g) => g.id == _cowdrumsGroove.id);
+    final CowdrumsGroove next = all[(idx + 1) % all.length];
+    _cowdrumsGroove = next;
+    _cowdrumsKit = next.recommendedKit;
+    _userCustomizedDrumGroove = true;
+    notifyListeners();
+  }
+
+  void setCowdrumsGroove(CowdrumsGroove groove) {
+    _cowdrumsGroove = groove;
+    _cowdrumsKit = groove.recommendedKit;
+    _userCustomizedDrumGroove = true;
+    notifyListeners();
+  }
+
+  void cycleCowdrumsKit() {
+    const List<CowdrumsKit> kits = CowdrumsKit.values;
+    final int nextIdx = (kits.indexOf(_cowdrumsKit) + 1) % kits.length;
+    _cowdrumsKit = kits[nextIdx];
+    notifyListeners();
+  }
+
+  void setDrumVolume(double value) {
+    final double clamped = value.clamp(0.0, 1.0);
+    if ((_drumVolume - clamped).abs() < 0.005) return;
+    _drumVolume = clamped;
+    notifyListeners();
+  }
 
   int beatsForChord(int index) => _chordBeats[index] ?? 4;
 
@@ -758,6 +829,12 @@ class ExplorerController extends ChangeNotifier {
       _progression = _buildPreset(presetName);
     }
     _activePresetName = presetName;
+    if (!_userCustomizedDrumGroove) {
+      final CowdrumsGroove matched =
+          CowdrumsEngine.autoGrooveForPreset(presetName);
+      _cowdrumsGroove = matched;
+      _cowdrumsKit = matched.recommendedKit;
+    }
     _selectedChordIndex = 0;
     _isKeyLocked = false;
     _recompute();

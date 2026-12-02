@@ -1,6 +1,7 @@
 package com.sniffingwizard.spellchord
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -20,6 +21,28 @@ class MainActivity : FlutterActivity() {
             "com.sniffingwizard.spellchord/updater"
         ).setMethodCallHandler { call, result ->
             when (call.method) {
+                "isAppInstalled" -> {
+                    val pkg = call.argument<String>("packageName")
+                    if (pkg.isNullOrBlank()) {
+                        result.success(false)
+                    } else {
+                        val installed = try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                packageManager.getPackageInfo(
+                                    pkg,
+                                    PackageManager.PackageInfoFlags.of(0)
+                                )
+                            } else {
+                                @Suppress("DEPRECATION")
+                                packageManager.getPackageInfo(pkg, 0)
+                            }
+                            true
+                        } catch (_: Exception) {
+                            false
+                        }
+                        result.success(installed)
+                    }
+                }
                 "getCacheDir" -> {
                     result.success(cacheDir.absolutePath)
                 }

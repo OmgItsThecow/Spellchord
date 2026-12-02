@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:harmonic_explorer/core/audio/chord_synthesizer.dart';
 import 'package:harmonic_explorer/core/audio/guitar_sample_bank.dart';
 import 'package:harmonic_explorer/core/audio/midi_exporter.dart';
+import 'package:harmonic_explorer/services/cowdrums_detector.dart';
 import 'package:harmonic_explorer/state/explorer_controller.dart';
 
 void main() {
@@ -156,6 +157,50 @@ void main() {
 
       controller.toggleSound();
       expect(controller.soundEnabled, isTrue);
+    });
+
+    test('CowDrums integration unlocks when installed and mixes groove WAV', () async {
+      CowdrumsDetector.debugOverrideInstalled = false;
+      final ExplorerController unlinked = ExplorerController(
+        loadPersistedPresets: false,
+        enableAudio: false,
+      );
+      addTearDown(unlinked.dispose);
+      await unlinked.recheckCowdrumsInstalled();
+      expect(unlinked.isCowdrumsInstalled, isFalse);
+      unlinked.toggleDrumsEnabled();
+      expect(unlinked.drumsEnabled, isFalse);
+
+      CowdrumsDetector.debugOverrideInstalled = true;
+      addTearDown(() => CowdrumsDetector.debugOverrideInstalled = null);
+      final ExplorerController linked = ExplorerController(
+        loadPersistedPresets: false,
+        enableAudio: false,
+      );
+      addTearDown(linked.dispose);
+      await linked.recheckCowdrumsInstalled();
+      expect(linked.isCowdrumsInstalled, isTrue);
+
+      linked.toggleDrumsEnabled();
+      expect(linked.drumsEnabled, isTrue);
+
+      final String initialGroove = linked.cowdrumsGroove.id;
+      linked.cycleCowdrumsGroove();
+      expect(linked.cowdrumsGroove.id, isNot(initialGroove));
+
+      final Uint8List wavWithDrums = ChordSynthesizer.synthesizeChordWav(
+        midiNotes: const <int>[48, 52, 55, 59],
+        instrument: SynthInstrument.piano,
+        arpeggio: true,
+        arpeggioPattern: ArpeggioPattern.upDown,
+        bpm: 100,
+        beats: 4,
+        drumGroove: linked.cowdrumsGroove,
+        drumKit: linked.cowdrumsKit,
+        drumVolume: 0.75,
+      );
+      expect(wavWithDrums.length, greaterThan(44));
+      expect(String.fromCharCodes(wavWithDrums.sublist(0, 4)), 'RIFF');
     });
   });
 }

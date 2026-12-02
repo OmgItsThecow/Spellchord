@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'cowdrums_engine.dart';
 import 'guitar_sample_bank.dart';
 
 /// Instrument timbre for real-time in-memory chord synthesis.
@@ -54,22 +55,50 @@ class ChordSynthesizer {
     ArpeggioPattern arpeggioPattern = ArpeggioPattern.up,
     int bpm = 90,
     int beats = 4,
+    CowdrumsGroove? drumGroove,
+    CowdrumsKit drumKit = CowdrumsKit.room,
+    double drumVolume = 0.72,
   }) {
     if (midiNotes.isEmpty) {
       return encodeWavPcm16(Float64List(0), sampleRate);
     }
+    final double? minBarSec = drumGroove != null
+        ? (60.0 / bpm.clamp(40, 240)) * beats.clamp(1, 8) + 0.12
+        : null;
     final List<int> sorted = List<int>.from(midiNotes)..sort();
     final List<int> ordered = arpeggio
         ? _orderNotesForArpeggio(sorted, arpeggioPattern, beats: beats)
         : sorted;
     final Float64List samples = instrument == SynthInstrument.piano
-        ? _synthesizePiano(ordered, arpeggio: arpeggio, bpm: bpm)
+        ? _synthesizePiano(
+            ordered,
+            arpeggio: arpeggio,
+            bpm: bpm,
+            minDurationSec: minBarSec,
+          )
         : _synthesizeElectricGuitar(
             ordered,
             guitarSamples ?? GuitarSampleBank.instance.samples,
             arpeggio: arpeggio,
             bpm: bpm,
+            minDurationSec: minBarSec,
           );
+
+    if (drumGroove != null && drumVolume > 0.001) {
+      final Float64List drums = CowdrumsEngine.renderGrooveBar(
+        groove: drumGroove,
+        kit: drumKit,
+        bpm: bpm,
+        beats: beats,
+        totalSamples: samples.length,
+      );
+      final double clampedDrumVol = drumVolume.clamp(0.0, 1.0);
+      for (int i = 0; i < samples.length; i++) {
+        samples[i] = _tanh(samples[i] * 0.85 + drums[i] * clampedDrumVol * 0.65);
+      }
+      _normalizeAndFadeTail(samples, 660);
+    }
+
     return encodeWavPcm16(samples, sampleRate);
   }
 
@@ -141,12 +170,15 @@ class ChordSynthesizer {
     List<int> notes, {
     bool arpeggio = false,
     int bpm = 90,
+    double? minDurationSec,
   }) {
     final double rollStepSec =
         arpeggio ? arpeggioStepSecForBpm(bpm) : 0.009;
-    final double durationSec = arpeggio
+    final double baseDur = arpeggio
         ? math.max(2.15, (notes.length - 1) * rollStepSec + 0.85)
         : 2.15;
+    final double durationSec =
+        minDurationSec != null ? math.max(baseDur, minDurationSec) : baseDur;
     final int totalSamples = (sampleRate * durationSec).round();
     final Float64List dryMix = Float64List(totalSamples);
 
@@ -344,12 +376,15 @@ class ChordSynthesizer {
     Map<int, Float64List> sampleBank, {
     bool arpeggio = false,
     int bpm = 90,
+    double? minDurationSec,
   }) {
     final double stepSec =
         arpeggio ? arpeggioStepSecForBpm(bpm) : 0.028;
-    final double durationSec = arpeggio
+    final double baseDur = arpeggio
         ? math.max(2.40, (notes.length - 1) * stepSec + 1.55)
         : 2.40;
+    final double durationSec =
+        minDurationSec != null ? math.max(baseDur, minDurationSec) : baseDur;
     final int totalSamples = (sampleRate * durationSec).round();
     const int tailFadeSamples = 2205; // ~100 ms smooth fade-out
 

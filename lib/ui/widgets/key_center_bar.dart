@@ -159,6 +159,95 @@ void showMixAccompanimentSheet(
                       ),
                     ),
                   ),
+                  if (controller.isCowdrumsInstalled) ...<Widget>[
+                    const SizedBox(height: 6),
+                    const Divider(color: AppDarkTheme.borderSubtle),
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: <Widget>[
+                        Text(
+                          isEs
+                              ? 'Batería CowDrums'
+                              : 'CowDrums Accompaniment',
+                          style: const TextStyle(
+                            color: AppDarkTheme.pelicanPink,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          isEs ? 'Conectado' : 'Linked',
+                          style: const TextStyle(
+                            color: AppDarkTheme.tonicColor,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        isEs ? 'Activar batería' : 'Enable drums',
+                        style: const TextStyle(color: AppDarkTheme.textPrimary),
+                      ),
+                      value: controller.drumsEnabled,
+                      onChanged: (_) => controller.toggleDrumsEnabled(),
+                    ),
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        isEs ? 'Ritmo' : 'Drum groove',
+                        style: const TextStyle(color: AppDarkTheme.textPrimary),
+                      ),
+                      trailing: OutlinedButton(
+                        onPressed: controller.cycleCowdrumsGroove,
+                        child: Text(controller.cowdrumsGroove.name),
+                      ),
+                    ),
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        isEs ? 'Batería' : 'Drum kit',
+                        style: const TextStyle(color: AppDarkTheme.textPrimary),
+                      ),
+                      trailing: OutlinedButton(
+                        onPressed: controller.cycleCowdrumsKit,
+                        child: Text(controller.cowdrumsKit.displayName),
+                      ),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: <Widget>[
+                        Text(
+                          isEs ? 'Volumen de batería' : 'Drum volume',
+                          style: const TextStyle(
+                            color: AppDarkTheme.textSecondary,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                        Text(
+                          '${(controller.drumVolume * 100).round()}%',
+                          style: const TextStyle(
+                            color: AppDarkTheme.tonicColor,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Slider(
+                      value: controller.drumVolume,
+                      min: 0.0,
+                      max: 1.0,
+                      divisions: 20,
+                      onChanged: controller.setDrumVolume,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -454,6 +543,41 @@ class KeyCenterBar extends StatelessWidget {
                         Navigator.of(sheetContext).pop();
                         _checkForUpdates(context, strings);
                       },
+                    ),
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        controller.isCowdrumsInstalled
+                            ? (isEs
+                                ? 'CowDrums conectado'
+                                : 'CowDrums linked')
+                            : (isEs
+                                ? 'Integración con CowDrums'
+                                : 'CowDrums integration'),
+                        style: TextStyle(
+                          color: controller.isCowdrumsInstalled
+                              ? AppDarkTheme.tonicColor
+                              : AppDarkTheme.textSecondary,
+                          fontWeight: controller.isCowdrumsInstalled
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                        ),
+                      ),
+                      subtitle: Text(
+                        controller.isCowdrumsInstalled
+                            ? (isEs
+                                ? 'Disponible en Mezcla y acompañamiento'
+                                : 'Available inside Mix & Accompaniment')
+                            : (isEs
+                                ? 'Instala CowDrums para desbloquear acompañamiento de batería · Toca para verificar'
+                                : 'Install CowDrums to unlock drum accompaniment · Tap to recheck'),
+                        style: const TextStyle(
+                          color: AppDarkTheme.textMuted,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                      onTap: () => controller.recheckCowdrumsInstalled(),
                     ),
                   ],
                 ),
