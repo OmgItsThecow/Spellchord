@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../models/harmonic_function.dart';
 import '../models/interval_profile.dart';
 import '../models/scale_mode.dart';
@@ -48,9 +50,19 @@ class AppStrings {
       ? 'Cambiar el idioma de la interfaz entre español e inglés.'
       : 'Switch interface language between English and Spanish.';
 
-  String get defaultHelpPrompt => isEs
-      ? 'Pasa el cursor (escritorio) o mantén presionado (Android) cualquier botón para ver qué hace.'
-      : 'Hover over (desktop) or long-press (Android) any button or control to see what it does.';
+  String get defaultHelpPrompt {
+    final bool isTouch = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
+    if (isTouch) {
+      return isEs
+          ? 'Mantén presionado cualquier botón o control para ver qué hace.'
+          : 'Long-press any button or control to see what it does.';
+    }
+    return isEs
+        ? 'Pasa el cursor sobre cualquier botón o control para ver qué hace.'
+        : 'Hover over any button or control to see what it does.';
+  }
 
   // --- Key Center Bar ---
 

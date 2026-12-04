@@ -112,8 +112,7 @@ class ExplorerController extends ChangeNotifier {
   bool _isPlayingProgression = false;
   Timer? _progressionTimer;
 
-  String _activeHelpMessage =
-      'Hover over (desktop) or long-press (Android) any button or control to see what it does.';
+  String _activeHelpMessage = const AppStrings(AppLanguage.en).defaultHelpPrompt;
 
   AppLanguage _language = AppLanguage.en;
   bool _hasDismissedCredits = false;
