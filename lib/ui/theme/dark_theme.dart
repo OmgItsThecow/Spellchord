@@ -45,22 +45,10 @@ class AppDarkTheme {
     HarmonicCategory category, {
     bool isPiano = false,
   }) {
-    switch (category) {
-      case HarmonicCategory.tonic:
-        return accentFor(isPiano: isPiano);
-      case HarmonicCategory.subdominant:
-        return subdominantColor;
-      case HarmonicCategory.dominant:
-        return dominantColor;
-      case HarmonicCategory.secondaryDominant:
-        return secondaryDomColor;
-      case HarmonicCategory.diminishedPassing:
-        return diminishedPassingColor;
-      case HarmonicCategory.borrowed:
-        return borrowedColor;
-      case HarmonicCategory.chromaticMediant:
-        return chromaticColor;
+    if (category == HarmonicCategory.tonic) {
+      return rootNoteAccent(isPiano: isPiano);
     }
+    return accentFor(isPiano: isPiano);
   }
 
   static ThemeData get themeData {
