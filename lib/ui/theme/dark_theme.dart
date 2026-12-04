@@ -20,7 +20,7 @@ class AppDarkTheme {
   // Muted harmonic function accents
   static const Color tonicColor = Color(0xFF4FD1C5);
   static const Color pelicanPink = Color(0xFFF28BA8);
-  static const Color subdominantColor = Color(0xFF68D391);
+  static const Color subdominantColor = tonicColor;
   static const Color dominantColor = Color(0xFFFC8181);
   static const Color secondaryDomColor = Color(0xFFB794F4);
   static const Color diminishedPassingColor = Color(0xFFF687B3);
