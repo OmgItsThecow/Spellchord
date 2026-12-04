@@ -15,6 +15,7 @@ import 'guitar_sample_bank.dart';
 /// in headless test environments.
 class ChordAudioPlayer {
   AudioPlayer? _player;
+  AudioPlayer? _drumPlayer;
   bool _disposed = false;
 
   static const int _maxCacheEntries = 24;
@@ -97,12 +98,77 @@ class ChordAudioPlayer {
     );
   }
 
-  Future<void> stop() async {
-    if (_disposed || _player == null || _isTestEnvironment) {
+  Future<void> startDrumLoop({
+    required CowdrumsGroove groove,
+    required CowdrumsKit kit,
+    required int bpm,
+    required double volume,
+    bool lowMemoryMode = false,
+  }) async {
+    if (_disposed || _isTestEnvironment) {
+      return;
+    }
+    final int safeBpm = bpm.clamp(40, 240);
+    final int maxEntries = lowMemoryMode ? 6 : _maxCacheEntries;
+    final String cacheKey = 'drum_loop:${groove.id}:${kit.name}:$safeBpm';
+
+    Uint8List? wavBytes = _wavCache.remove(cacheKey);
+    if (wavBytes == null) {
+      final double barSec = (60.0 / safeBpm) * 4.0;
+      final int totalSamples = (CowdrumsEngine.sampleRate * barSec).round();
+      final Float64List pcm = CowdrumsEngine.renderGrooveBar(
+        groove: groove,
+        kit: kit,
+        bpm: safeBpm,
+        beats: 4,
+        totalSamples: totalSamples,
+      );
+      wavBytes = ChordSynthesizer.encodeWavPcm16(
+        pcm,
+        CowdrumsEngine.sampleRate,
+      );
+      while (_wavCache.length >= maxEntries) {
+        _wavCache.remove(_wavCache.keys.first);
+      }
+      _wavCache[cacheKey] = wavBytes;
+    } else {
+      _wavCache[cacheKey] = wavBytes;
+    }
+
+    await runZonedGuarded<Future<void>>(
+      () async {
+        try {
+          final AudioPlayer drumPlayer = _drumPlayer ??= AudioPlayer();
+          await drumPlayer.stop();
+          await drumPlayer.setReleaseMode(ReleaseMode.loop);
+          await drumPlayer.setVolume(volume.clamp(0.0, 1.0));
+          await drumPlayer.play(
+            BytesSource(wavBytes!, mimeType: 'audio/wav'),
+          );
+        } catch (_) {}
+      },
+      (Object error, StackTrace stack) {},
+    );
+  }
+
+  Future<void> stopDrumLoop() async {
+    if (_disposed || _drumPlayer == null || _isTestEnvironment) {
       return;
     }
     try {
-      await _player!.stop();
+      await _drumPlayer!.stop();
+    } catch (_) {}
+  }
+
+  Future<void> stop() async {
+    if (_disposed || _isTestEnvironment) {
+      return;
+    }
+    try {
+      await _player?.stop();
+    } catch (_) {}
+    try {
+      await _drumPlayer?.stop();
     } catch (_) {}
   }
 
@@ -115,6 +181,10 @@ class ChordAudioPlayer {
     try {
       _player?.dispose();
     } catch (_) {}
+    try {
+      _drumPlayer?.dispose();
+    } catch (_) {}
     _player = null;
+    _drumPlayer = null;
   }
 }

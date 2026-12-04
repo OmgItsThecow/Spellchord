@@ -248,11 +248,6 @@ class ExplorerController extends ChangeNotifier {
         arpeggioPattern: _arpeggioPattern,
         bpm: _bpm,
         beats: beatsForChord(_selectedChordIndex),
-        drumGroove: (_isCowdrumsInstalled && _drumsEnabled)
-            ? _cowdrumsGroove
-            : null,
-        drumKit: _cowdrumsKit,
-        drumVolume: _drumVolume,
         lowMemoryMode: _lowMemoryMode,
       ),
     );
@@ -291,6 +286,10 @@ class ExplorerController extends ChangeNotifier {
     _progressionTimer = null;
     if (_isPlayingProgression) {
       _isPlayingProgression = false;
+      final ChordAudioPlayer? audioPlayer = _audioPlayer;
+      if (_enableAudio && audioPlayer != null) {
+        unawaited(audioPlayer.stopDrumLoop());
+      }
       notifyListeners();
     }
   }
@@ -338,9 +337,30 @@ class ExplorerController extends ChangeNotifier {
     return installed;
   }
 
+  void _syncDrumLoop() {
+    final ChordAudioPlayer? audioPlayer = _audioPlayer;
+    if (!_enableAudio || audioPlayer == null) return;
+    if (_isPlayingProgression && _isCowdrumsInstalled && _drumsEnabled) {
+      unawaited(
+        audioPlayer.startDrumLoop(
+          groove: _cowdrumsGroove,
+          kit: _cowdrumsKit,
+          bpm: _bpm,
+          volume: _drumVolume,
+          lowMemoryMode: _lowMemoryMode,
+        ),
+      );
+    } else {
+      unawaited(audioPlayer.stopDrumLoop());
+    }
+  }
+
   void toggleDrumsEnabled() {
     if (!_isCowdrumsInstalled) return;
     _drumsEnabled = !_drumsEnabled;
+    if (_isPlayingProgression) {
+      _syncDrumLoop();
+    }
     notifyListeners();
   }
 
@@ -351,6 +371,9 @@ class ExplorerController extends ChangeNotifier {
     _cowdrumsGroove = next;
     _cowdrumsKit = next.recommendedKit;
     _userCustomizedDrumGroove = true;
+    if (_isPlayingProgression) {
+      _syncDrumLoop();
+    }
     notifyListeners();
   }
 
@@ -358,6 +381,9 @@ class ExplorerController extends ChangeNotifier {
     _cowdrumsGroove = groove;
     _cowdrumsKit = groove.recommendedKit;
     _userCustomizedDrumGroove = true;
+    if (_isPlayingProgression) {
+      _syncDrumLoop();
+    }
     notifyListeners();
   }
 
@@ -365,6 +391,9 @@ class ExplorerController extends ChangeNotifier {
     const List<CowdrumsKit> kits = CowdrumsKit.values;
     final int nextIdx = (kits.indexOf(_cowdrumsKit) + 1) % kits.length;
     _cowdrumsKit = kits[nextIdx];
+    if (_isPlayingProgression) {
+      _syncDrumLoop();
+    }
     notifyListeners();
   }
 
@@ -372,6 +401,9 @@ class ExplorerController extends ChangeNotifier {
     final double clamped = value.clamp(0.0, 1.0);
     if ((_drumVolume - clamped).abs() < 0.005) return;
     _drumVolume = clamped;
+    if (_isPlayingProgression) {
+      _syncDrumLoop();
+    }
     notifyListeners();
   }
 
@@ -461,6 +493,7 @@ class ExplorerController extends ChangeNotifier {
     _selectedChordIndex = 0;
     _recomputeSelectionDetails();
     notifyListeners();
+    _syncDrumLoop();
     playSelectedChord(force: true);
     _scheduleNextProgressionStep();
   }
