@@ -275,37 +275,6 @@ class _ProgressionTimelineState extends State<ProgressionTimeline> {
                       ),
                     ),
                   ),
-                  // Contextual Undo / Redo (only shown when history exists)
-                  if (controller.canUndo || controller.canRedo)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        if (controller.canUndo)
-                          IconButton(
-                            onPressed: controller.undo,
-                            tooltip: controller.language == AppLanguage.es
-                                ? 'Deshacer'
-                                : 'Undo',
-                            icon: const Icon(
-                              Icons.undo_rounded,
-                              size: 18,
-                              color: AppDarkTheme.textSecondary,
-                            ),
-                          ),
-                        if (controller.canRedo)
-                          IconButton(
-                            onPressed: controller.redo,
-                            tooltip: controller.language == AppLanguage.es
-                                ? 'Rehacer'
-                                : 'Redo',
-                            icon: const Icon(
-                              Icons.redo_rounded,
-                              size: 18,
-                              color: AppDarkTheme.textSecondary,
-                            ),
-                          ),
-                      ],
-                    ),
                   if (WindowsMidiDrag.isSupported)
                     ExplainedControl(
                       controller: controller,
