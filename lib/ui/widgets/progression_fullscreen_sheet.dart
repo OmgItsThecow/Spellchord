@@ -97,7 +97,7 @@ class ProgressionFullscreenView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                // Top Header Bar
+                // Top Header Bar (back navigation via system back gesture/button)
                 Container(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   decoration: const BoxDecoration(
@@ -106,101 +106,31 @@ class ProgressionFullscreenView extends StatelessWidget {
                       bottom: BorderSide(color: AppDarkTheme.borderSubtle),
                     ),
                   ),
-                  child: Wrap(
-                    spacing: 12,
-                    runSpacing: 8,
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                  child: Row(
                     children: <Widget>[
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          const Icon(
-                            Icons.queue_music_rounded,
-                            color: AppDarkTheme.commonToneHighlight,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            strings.progressionTitle,
-                            style: const TextStyle(
-                              color: AppDarkTheme.textPrimary,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.8,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            strings.chordsCount(progression.length),
-                            style: const TextStyle(
-                              color: AppDarkTheme.textMuted,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
+                      const Icon(
+                        Icons.queue_music_rounded,
+                        color: AppDarkTheme.tonicColor,
+                        size: 20,
                       ),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: <Widget>[
-                          // Keyboard / Fretboard Switcher
-                          Container(
-                            padding: const EdgeInsets.all(3),
-                            decoration: BoxDecoration(
-                              color: AppDarkTheme.bgPrimary,
-                              borderRadius: BorderRadius.circular(8),
-                              border:
-                                  Border.all(color: AppDarkTheme.borderSubtle),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                _ModeButton(
-                                  icon: Icons.piano_rounded,
-                                  label: strings.pianoModeLabel,
-                                  selected: isPiano,
-                                  accent: AppDarkTheme.pelicanPink,
-                                  onTap: () => controller
-                                      .setVisualizerMode(VisualizerMode.piano),
-                                ),
-                                const SizedBox(width: 4),
-                                _ModeButton(
-                                  icon: Icons.grid_on_rounded,
-                                  label: strings.guitarModeLabel,
-                                  selected: !isPiano,
-                                  accent: AppDarkTheme.tonicColor,
-                                  onTap: () => controller
-                                      .setVisualizerMode(VisualizerMode.guitar),
-                                ),
-                              ],
-                            ),
-                          ),
-
-                          // Play All / Stop
-                          _HeaderPill(
-                            icon: controller.isPlayingProgression
-                                ? Icons.stop_rounded
-                                : Icons.play_arrow_rounded,
-                            label: controller.isPlayingProgression
-                                ? strings.stopPlaybackLabel
-                                : strings.playAllLabel,
-                            accent: controller.isPlayingProgression
-                                ? AppDarkTheme.subdominantColor
-                                : AppDarkTheme.commonToneHighlight,
-                            onTap: controller.togglePlayProgression,
-                          ),
-
-                          // Close Fullscreen
-                          _HeaderPill(
-                            icon: Icons.fullscreen_exit_rounded,
-                            label: strings.closeFullscreenLabel,
-                            accent: AppDarkTheme.textSecondary,
-                            onTap: () => Navigator.of(context).pop(),
-                          ),
-                        ],
+                      const SizedBox(width: 8),
+                      Text(
+                        strings.progressionTitle,
+                        style: const TextStyle(
+                          color: AppDarkTheme.textPrimary,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        strings.chordsCount(progression.length),
+                        style: const TextStyle(
+                          color: AppDarkTheme.textMuted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ),
@@ -414,104 +344,6 @@ class ProgressionFullscreenView extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _ModeButton extends StatelessWidget {
-  const _ModeButton({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.accent,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final Color accent;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected ? accent.withValues(alpha: 0.2) : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-            color: selected ? accent : Colors.transparent,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(
-              icon,
-              size: 15,
-              color: selected ? accent : AppDarkTheme.textSecondary,
-            ),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                color: selected ? accent : AppDarkTheme.textSecondary,
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _HeaderPill extends StatelessWidget {
-  const _HeaderPill({
-    required this.icon,
-    required this.label,
-    required this.accent,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color accent;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: AppDarkTheme.cardSurface,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: accent.withValues(alpha: 0.45)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(icon, size: 15, color: accent),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                color: accent,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

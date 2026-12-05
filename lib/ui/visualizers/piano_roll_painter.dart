@@ -555,24 +555,6 @@ class PianoKeyboardPainter extends CustomPainter {
       );
     }
 
-    if (isBass || isRoot) {
-      final String tag = isBass && isRoot
-          ? 'R/B'
-          : isBass
-              ? 'BASS'
-              : 'ROOT';
-      _drawCenteredText(
-        canvas,
-        tag,
-        Offset(centerX, bottomY - (compact ? 14 : 20)),
-        const TextStyle(
-          color: Color(0xFF14110B),
-          fontSize: 9.5,
-          fontWeight: FontWeight.w800,
-        ),
-      );
-    }
-
     _drawCenteredText(
       canvas,
       noteName,
