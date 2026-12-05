@@ -113,262 +113,276 @@ class _ProgressionTimelineState extends State<ProgressionTimeline> {
                   ),
                 ],
               ),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[
-                  // Big Split Playback Button: [ Play All / Stop | Mix ]
-                  ExplainedControl(
-                    controller: controller,
-                    explanation: strings
-                        .playProgressionTip(controller.isPlayingProgression),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: (controller.isPlayingProgression
-                                ? AppDarkTheme.subdominantColor
-                                : AppDarkTheme.borrowedColor)
-                            .withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: <Widget>[
+                    // Big Split Playback Button: [ Play All / Stop | Mix ]
+                    ExplainedControl(
+                      controller: controller,
+                      explanation: strings
+                          .playProgressionTip(controller.isPlayingProgression),
+                      child: Container(
+                        height: 36,
+                        decoration: BoxDecoration(
                           color: (controller.isPlayingProgression
                                   ? AppDarkTheme.subdominantColor
                                   : AppDarkTheme.borrowedColor)
-                              .withValues(alpha: 0.55),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          InkWell(
-                            onTap: controller.togglePlayProgression,
-                            borderRadius: const BorderRadius.horizontal(
-                              left: Radius.circular(9),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  Icon(
-                                    controller.isPlayingProgression
-                                        ? Icons.stop_rounded
-                                        : Icons.play_arrow_rounded,
-                                    size: 18,
-                                    color: controller.isPlayingProgression
-                                        ? AppDarkTheme.subdominantColor
-                                        : AppDarkTheme.borrowedColor,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    controller.isPlayingProgression
-                                        ? strings.stopPlaybackLabel
-                                        : strings.playAllLabel,
-                                    style: TextStyle(
-                                      color: controller.isPlayingProgression
-                                          ? AppDarkTheme.subdominantColor
-                                          : AppDarkTheme.borrowedColor,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          Container(
-                            width: 1,
-                            height: 22,
-                            color: AppDarkTheme.borderSubtle,
-                          ),
-                          InkWell(
-                            onTap: () =>
-                                showMixAccompanimentSheet(context, controller),
-                            borderRadius: const BorderRadius.horizontal(
-                              right: Radius.circular(9),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              child: Text(
-                                controller.language == AppLanguage.es
-                                    ? 'Mezcla'
-                                    : 'Mix',
-                                style: const TextStyle(
-                                  color: AppDarkTheme.textPrimary,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  // Big + Add Chord button
-                  ExplainedControl(
-                    controller: controller,
-                    explanation: strings.addChordTip,
-                    child: InkWell(
-                      onTap: () async {
-                        final ChordSpec? created = await showChordBuilderDialog(
-                          context: context,
-                          strings: strings,
-                          isBasicMode: isBasic,
-                          preferFlat: preferFlat,
-                        );
-                        if (created != null) {
-                          controller.addChord(created);
-                        }
-                      },
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppDarkTheme.accentFor(
-                            isPiano: controller.visualizerMode ==
-                                VisualizerMode.piano,
-                          ).withValues(alpha: 0.16),
+                              .withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: AppDarkTheme.accentFor(
-                              isPiano: controller.visualizerMode ==
-                                  VisualizerMode.piano,
-                            ).withValues(alpha: 0.55),
+                            color: (controller.isPlayingProgression
+                                    ? AppDarkTheme.subdominantColor
+                                    : AppDarkTheme.borrowedColor)
+                                .withValues(alpha: 0.55),
                           ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: <Widget>[
-                            Icon(
-                              Icons.add_rounded,
-                              size: 18,
-                              color: AppDarkTheme.accentFor(
-                                isPiano: controller.visualizerMode ==
-                                    VisualizerMode.piano,
+                            InkWell(
+                              onTap: controller.togglePlayProgression,
+                              borderRadius: const BorderRadius.horizontal(
+                                left: Radius.circular(9),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                                child: Center(
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      Icon(
+                                        controller.isPlayingProgression
+                                            ? Icons.stop_rounded
+                                            : Icons.play_arrow_rounded,
+                                        size: 18,
+                                        color: controller.isPlayingProgression
+                                            ? AppDarkTheme.subdominantColor
+                                            : AppDarkTheme.borrowedColor,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        controller.isPlayingProgression
+                                            ? strings.stopPlaybackLabel
+                                            : strings.playAllLabel,
+                                        style: TextStyle(
+                                          color: controller.isPlayingProgression
+                                              ? AppDarkTheme.subdominantColor
+                                              : AppDarkTheme.borrowedColor,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
-                            const SizedBox(width: 5),
-                            Text(
-                              strings.addChordLabel,
-                              style: TextStyle(
-                                color: AppDarkTheme.accentFor(
-                                  isPiano: controller.visualizerMode ==
-                                      VisualizerMode.piano,
+                            Container(
+                              width: 1,
+                              height: 20,
+                              color: AppDarkTheme.borderSubtle,
+                            ),
+                            InkWell(
+                              onTap: () => showMixAccompanimentSheet(
+                                context,
+                                controller,
+                              ),
+                              borderRadius: const BorderRadius.horizontal(
+                                right: Radius.circular(9),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
                                 ),
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
+                                child: Center(
+                                  child: Text(
+                                    controller.language == AppLanguage.es
+                                        ? 'Mezcla'
+                                        : 'Mix',
+                                    style: const TextStyle(
+                                      color: AppDarkTheme.textPrimary,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
                     ),
-                  ),
-                  if (WindowsMidiDrag.isSupported)
+                    const SizedBox(width: 6),
+
+                    // Big + Add Chord button
                     ExplainedControl(
                       controller: controller,
-                      explanation: strings.dragProgressionMidiTip,
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.grab,
-                        child: GestureDetector(
-                          onPanStart: (_) {
-                            final String preset =
-                                controller.activePresetName ?? 'Progression';
-                            WindowsMidiDrag.startDrag(
-                              chordMidiNotes: controller.allActiveVoicingNotes(),
-                              suggestedName: 'Spellchord_$preset',
-                            );
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
+                      explanation: strings.addChordTip,
+                      child: InkWell(
+                        onTap: () async {
+                          final ChordSpec? created =
+                              await showChordBuilderDialog(
+                            context: context,
+                            strings: strings,
+                            isBasicMode: isBasic,
+                            preferFlat: preferFlat,
+                          );
+                          if (created != null) {
+                            controller.addChord(created);
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          height: 36,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: AppDarkTheme.accentFor(
+                              isPiano: controller.visualizerMode ==
+                                  VisualizerMode.piano,
+                            ).withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
                               color: AppDarkTheme.accentFor(
                                 isPiano: controller.visualizerMode ==
                                     VisualizerMode.piano,
-                              ).withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(7),
-                              border: Border.all(
+                              ).withValues(alpha: 0.55),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(
+                                Icons.add_rounded,
+                                size: 18,
                                 color: AppDarkTheme.accentFor(
                                   isPiano: controller.visualizerMode ==
                                       VisualizerMode.piano,
-                                ).withValues(alpha: 0.45),
+                                ),
                               ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                Icon(
-                                  Icons.drag_indicator_rounded,
-                                  size: 14,
+                              const SizedBox(width: 4),
+                              Text(
+                                strings.addChordLabel,
+                                style: TextStyle(
                                   color: AppDarkTheme.accentFor(
                                     isPiano: controller.visualizerMode ==
                                         VisualizerMode.piano,
                                   ),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
                                 ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  strings.dragProgressionMidiLabel,
-                                  style: TextStyle(
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (WindowsMidiDrag.isSupported) ...<Widget>[
+                      const SizedBox(width: 6),
+                      ExplainedControl(
+                        controller: controller,
+                        explanation: strings.dragProgressionMidiTip,
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.grab,
+                          child: GestureDetector(
+                            onPanStart: (_) {
+                              final String preset =
+                                  controller.activePresetName ?? 'Progression';
+                              WindowsMidiDrag.startDrag(
+                                chordMidiNotes:
+                                    controller.allActiveVoicingNotes(),
+                                suggestedName: 'Spellchord_$preset',
+                              );
+                            },
+                            child: Container(
+                              height: 36,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                              decoration: BoxDecoration(
+                                color: AppDarkTheme.accentFor(
+                                  isPiano: controller.visualizerMode ==
+                                      VisualizerMode.piano,
+                                ).withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: AppDarkTheme.accentFor(
+                                    isPiano: controller.visualizerMode ==
+                                        VisualizerMode.piano,
+                                  ).withValues(alpha: 0.45),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  Icon(
+                                    Icons.drag_indicator_rounded,
+                                    size: 14,
                                     color: AppDarkTheme.accentFor(
                                       isPiano: controller.visualizerMode ==
                                           VisualizerMode.piano,
                                     ),
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    strings.dragProgressionMidiLabel,
+                                    style: TextStyle(
+                                      color: AppDarkTheme.accentFor(
+                                        isPiano: controller.visualizerMode ==
+                                            VisualizerMode.piano,
+                                      ),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(width: 6),
+                    ExplainedControl(
+                      controller: controller,
+                      explanation: strings.fullscreenProgressionTip,
+                      child: Tooltip(
+                        message: strings.fullscreenProgressionLabel,
+                        child: InkWell(
+                          onTap: () => showProgressionFullscreenDialog(
+                            context: context,
+                            controller: controller,
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            width: 36,
+                            height: 36,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: AppDarkTheme.tonicColor
+                                  .withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: AppDarkTheme.tonicColor
+                                    .withValues(alpha: 0.48),
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.fullscreen_rounded,
+                              size: 18,
+                              color: AppDarkTheme.tonicColor,
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ExplainedControl(
-                    controller: controller,
-                    explanation: strings.fullscreenProgressionTip,
-                    child: Tooltip(
-                      message: strings.fullscreenProgressionLabel,
-                      child: InkWell(
-                        onTap: () => showProgressionFullscreenDialog(
-                          context: context,
-                          controller: controller,
-                        ),
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppDarkTheme.commonToneHighlight
-                                .withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: AppDarkTheme.commonToneHighlight
-                                  .withValues(alpha: 0.48),
-                            ),
-                          ),
-                          child: const Icon(
-                            Icons.fullscreen_rounded,
-                            size: 18,
-                            color: AppDarkTheme.commonToneHighlight,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
