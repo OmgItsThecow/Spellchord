@@ -256,6 +256,11 @@ class _ChordBuilderDialogState extends State<_ChordBuilderDialog> {
                         if (active) {
                           _extensions.remove(ext);
                         } else {
+                          if (ext == ChordExtension.sixth) {
+                            _extensions.remove(ChordExtension.sixNine);
+                          } else if (ext == ChordExtension.sixNine) {
+                            _extensions.remove(ChordExtension.sixth);
+                          }
                           _extensions.add(ext);
                         }
                       }),
@@ -317,12 +322,20 @@ class _ChordBuilderDialogState extends State<_ChordBuilderDialog> {
 
   static String _extensionLabel(ChordExtension e) {
     switch (e) {
+      case ChordExtension.sixth:
+        return '6th';
+      case ChordExtension.sixNine:
+        return '6/9';
       case ChordExtension.add9:
         return 'add9';
       case ChordExtension.ninth:
         return '9th';
+      case ChordExtension.add11:
+        return 'add11';
       case ChordExtension.eleventh:
         return '11th';
+      case ChordExtension.add13:
+        return 'add13';
       case ChordExtension.thirteenth:
         return '13th';
     }

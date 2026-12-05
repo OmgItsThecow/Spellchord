@@ -19,11 +19,15 @@ enum SeventhQuality {
   minorMajor7,
 }
 
-/// Upper-structure extensions (9th, 11th, 13th) in semitones above the root.
+/// Upper-structure extensions (6th, 6/9, 9th, 11th, 13th) in semitones above the root.
 enum ChordExtension {
+  sixth,
+  sixNine,
   add9,
   ninth,
+  add11,
   eleventh,
+  add13,
   thirteenth,
 }
 
@@ -118,18 +122,23 @@ class IntervalProfile {
     }
 
     // Add natural extensions.
+    if (extensions.contains(ChordExtension.sixth)) {
+      base.add(9);
+    }
+    if (extensions.contains(ChordExtension.sixNine)) {
+      base.add(9);
+      base.add(14);
+    }
     if (extensions.contains(ChordExtension.add9) ||
         extensions.contains(ChordExtension.ninth)) {
       base.add(14);
     }
-    if (extensions.contains(ChordExtension.eleventh)) {
-      if (extensions.contains(ChordExtension.ninth) == false &&
-          seventh != SeventhQuality.none) {
-        // Keep eleventh explicit even without 9th for clean suspended/11th color.
-      }
+    if (extensions.contains(ChordExtension.add11) ||
+        extensions.contains(ChordExtension.eleventh)) {
       base.add(17);
     }
-    if (extensions.contains(ChordExtension.thirteenth)) {
+    if (extensions.contains(ChordExtension.add13) ||
+        extensions.contains(ChordExtension.thirteenth)) {
       base.add(21);
     }
 
@@ -289,11 +298,27 @@ class IntervalProfile {
       }
     }
 
+    if (seventh == SeventhQuality.none) {
+      if (extensions.contains(ChordExtension.sixNine)) {
+        sb.write('6/9');
+      } else if (extensions.contains(ChordExtension.sixth)) {
+        sb.write('6');
+      }
+    } else {
+      if (extensions.contains(ChordExtension.sixNine)) {
+        sb.write('(6/9)');
+      } else if (extensions.contains(ChordExtension.sixth)) {
+        sb.write('(6)');
+      }
+    }
+
     if (extensions.contains(ChordExtension.add9) &&
-        !extensions.contains(ChordExtension.ninth)) {
+        !extensions.contains(ChordExtension.ninth) &&
+        !extensions.contains(ChordExtension.sixNine)) {
       sb.write('(add9)');
     } else if (seventh == SeventhQuality.none) {
-      if (extensions.contains(ChordExtension.ninth)) {
+      if (extensions.contains(ChordExtension.ninth) &&
+          !extensions.contains(ChordExtension.sixNine)) {
         sb.write('(9)');
       }
       if (extensions.contains(ChordExtension.eleventh)) {
@@ -302,6 +327,15 @@ class IntervalProfile {
       if (extensions.contains(ChordExtension.thirteenth)) {
         sb.write('(13)');
       }
+    }
+
+    if (extensions.contains(ChordExtension.add11) &&
+        !extensions.contains(ChordExtension.eleventh)) {
+      sb.write('(add11)');
+    }
+    if (extensions.contains(ChordExtension.add13) &&
+        !extensions.contains(ChordExtension.thirteenth)) {
+      sb.write('(add13)');
     }
 
     final List<String> altTags = <String>[];
