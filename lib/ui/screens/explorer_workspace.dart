@@ -184,9 +184,6 @@ class _ExplorerWorkspaceState extends State<ExplorerWorkspace> {
                           ),
                         ),
                       ),
-                      _HelpStatusBar(
-                        message: widget.controller.activeHelpMessage,
-                      ),
                     ],
                   );
                 }
@@ -215,9 +212,6 @@ class _ExplorerWorkspaceState extends State<ExplorerWorkspace> {
                         flex: 6,
                         child: VisualizerContainer(controller: widget.controller),
                       ),
-                      _HelpStatusBar(
-                        message: widget.controller.activeHelpMessage,
-                      ),
                     ],
                   );
                 }
@@ -234,9 +228,6 @@ class _ExplorerWorkspaceState extends State<ExplorerWorkspace> {
                     Expanded(
                       flex: 5,
                       child: VisualizerContainer(controller: widget.controller),
-                    ),
-                    _HelpStatusBar(
-                      message: widget.controller.activeHelpMessage,
                     ),
                   ],
                 );
@@ -385,49 +376,6 @@ class _TabPill extends StatelessWidget {
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _HelpStatusBar extends StatelessWidget {
-  const _HelpStatusBar({
-    required this.message,
-  });
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 32,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: const BoxDecoration(
-        color: AppDarkTheme.bgWorkspace,
-        border: Border(
-          top: BorderSide(color: AppDarkTheme.borderSubtle),
-        ),
-      ),
-      child: Row(
-        children: <Widget>[
-          const Icon(
-            Icons.info_outline_rounded,
-            size: 15,
-            color: AppDarkTheme.tonicColor,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              message,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: AppDarkTheme.textSecondary,
-                fontSize: 12,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
