@@ -463,7 +463,9 @@ class ExplorerController extends ChangeNotifier {
   bool get lowMemoryMode => _lowMemoryMode;
 
   Future<void> _initLowMemoryDetection() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.android &&
+            defaultTargetPlatform != TargetPlatform.iOS)) {
       return;
     }
     try {

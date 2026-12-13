@@ -142,9 +142,41 @@ jobs:
           name: Spellchord-Linux-x64
           path: build/linux/x64/release/bundle/
 
+  build-ios:
+    name: Build iOS (.ipa unsigned)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Fetch packages
+        run: flutter pub get
+
+      - name: Build iOS release app (unsigned)
+        run: flutter build ios --release --no-codesign --build-number=${{ github.run_number }} --dart-define=APP_BUILD_NUMBER=${{ github.run_number }}
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/ios/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ios/ipa/Payload/Runner.app
+          cd build/ios/ipa
+          zip -qr ../Spellchord-iOS-unsigned.ipa Payload
+
+      - name: Upload Spellchord-iOS-IPA artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Spellchord-iOS-IPA
+          path: build/ios/Spellchord-iOS-unsigned.ipa
+
   publish-release:
     name: Publish GitHub Release
-    needs: [build-windows, build-android, build-linux]
+    needs: [build-windows, build-android, build-linux, build-ios]
     runs-on: ubuntu-latest
     steps:
       - name: Download build artifacts
@@ -164,10 +196,15 @@ jobs:
             --repo "${{ github.repository }}" \
             --name Spellchord-Linux-x64 \
             --dir release-assets/linux
+          gh run download "${{ github.run_id }}" \
+            --repo "${{ github.repository }}" \
+            --name Spellchord-iOS-IPA \
+            --dir release-assets/ios
 
           mv release-assets/windows/Spellchord-Setup-x64.exe release-assets/Spellchord-Setup-x64.exe
           mv release-assets/android/app-release.apk release-assets/Spellchord-Android.apk
           tar -czf release-assets/Spellchord-Linux-x64.tar.gz -C release-assets/linux .
+          mv release-assets/ios/Spellchord-iOS-unsigned.ipa release-assets/Spellchord-iOS-unsigned.ipa
 
       - name: Create GitHub Release
         env:
@@ -178,6 +215,7 @@ jobs:
             release-assets/Spellchord-Setup-x64.exe \
             release-assets/Spellchord-Android.apk \
             release-assets/Spellchord-Linux-x64.tar.gz \
+            release-assets/Spellchord-iOS-unsigned.ipa \
             --repo "${{ github.repository }}" \
             --title "Spellchord $TAG" \
             --generate-notes

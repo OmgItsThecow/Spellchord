@@ -97,6 +97,8 @@ class UpdateCheckerService {
         expectedName = 'Spellchord-Setup-x64.exe';
       } else if (Platform.isAndroid) {
         expectedName = 'Spellchord-Android.apk';
+      } else if (Platform.isIOS) {
+        expectedName = 'Spellchord-iOS-unsigned.ipa';
       } else if (Platform.isLinux) {
         expectedName = 'Spellchord-Linux-x64.tar.gz';
       }
@@ -127,7 +129,7 @@ class UpdateCheckerService {
         await Process.start('xdg-open', <String>[url]);
         return true;
       }
-      if (Platform.isAndroid) {
+      if (Platform.isAndroid || Platform.isIOS) {
         final bool? opened = await _androidChannel.invokeMethod<bool>(
           'openUrl',
           <String, String>{'url': url},
@@ -145,6 +147,9 @@ class UpdateCheckerService {
     void Function(double? progress)? onProgress,
   }) async {
     if (kIsWeb) return false;
+    if (Platform.isIOS) {
+      return openDownloadUrl(url);
+    }
     final HttpClient client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 15);
     try {

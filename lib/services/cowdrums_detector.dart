@@ -29,11 +29,14 @@ class CowdrumsDetector {
       return false;
     }
 
-    if (Platform.isAndroid) {
+    if (Platform.isAndroid || Platform.isIOS) {
       try {
         final bool? installed = await _channel.invokeMethod<bool>(
           'isAppInstalled',
-          <String, dynamic>{'packageName': androidPackageName},
+          <String, dynamic>{
+            'packageName': androidPackageName,
+            'urlScheme': 'cowdrums',
+          },
         );
         return installed ?? false;
       } catch (_) {

@@ -35,6 +35,14 @@ class PresetStorage {
       } else {
         baseDir = tempDir.path;
       }
+    } else if (Platform.isIOS) {
+      final Directory tempDir = Directory.systemTemp;
+      final Directory appContainer = tempDir.parent;
+      if (appContainer.path.isNotEmpty && appContainer.path != tempDir.path) {
+        baseDir = '${appContainer.path}${Platform.pathSeparator}Documents';
+      } else {
+        baseDir = tempDir.path;
+      }
     } else {
       baseDir = Directory.systemTemp.path;
     }
