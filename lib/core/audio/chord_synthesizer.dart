@@ -105,6 +105,167 @@ class ChordSynthesizer {
     return encodeWavPcm16(samples, sampleRate);
   }
 
+  /// Synthesizes an entire chord progression into a single continuous,
+  /// sample-accurate 16-bit mono RIFF/WAV buffer so chord changes, arpeggios,
+  /// FX tails, and optional CowDrums accompaniment stay 100% locked in tempo
+  /// with zero gaps or drift.
+  static Uint8List synthesizeProgressionWav({
+    required List<List<int>> chordMidiNotes,
+    required List<int> chordBeats,
+    required SynthInstrument instrument,
+    Map<int, Float64List>? guitarSamples,
+    bool arpeggio = false,
+    ArpeggioPattern arpeggioPattern = ArpeggioPattern.up,
+    int bpm = 90,
+    CowdrumsGroove? drumGroove,
+    CowdrumsKit drumKit = CowdrumsKit.room,
+    double drumVolume = 0.72,
+    bool lowMemoryMode = false,
+    bool loop = false,
+  }) {
+    if (chordMidiNotes.isEmpty) {
+      return encodeWavPcm16(Float64List(0), sampleRate);
+    }
+
+    final int safeBpm = bpm.clamp(40, 240);
+    final double secPerBeat = 60.0 / safeBpm;
+    final List<int> beatOffsets = <int>[];
+    int totalBeats = 0;
+    for (int i = 0; i < chordMidiNotes.length; i++) {
+      beatOffsets.add(totalBeats);
+      final int b = (i < chordBeats.length ? chordBeats[i] : 4).clamp(1, 8);
+      totalBeats += b;
+    }
+
+    final int loopSamples = (totalBeats * secPerBeat * sampleRate).round();
+    if (loopSamples <= 0) {
+      return encodeWavPcm16(Float64List(0), sampleRate);
+    }
+    final int tailSamples = loop ? 0 : (sampleRate * 1.15).round();
+    final int totalSamples = loopSamples + tailSamples;
+    final Float64List dryMix = Float64List(totalSamples);
+    final Map<int, Float64List> bank =
+        guitarSamples ?? GuitarSampleBank.instance.samples;
+
+    for (int i = 0; i < chordMidiNotes.length; i++) {
+      final List<int> rawNotes = chordMidiNotes[i];
+      if (rawNotes.isEmpty) continue;
+      final int beats = (i < chordBeats.length ? chordBeats[i] : 4).clamp(1, 8);
+      final int startSample =
+          (beatOffsets[i] * secPerBeat * sampleRate).round();
+      final double chordDurSec = beats * secPerBeat + (arpeggio ? 0.45 : 0.75);
+      final int chordSamples = (chordDurSec * sampleRate).round();
+
+      final List<int> sorted = List<int>.from(rawNotes)..sort();
+      final List<int> ordered = arpeggio
+          ? _orderNotesForArpeggio(sorted, arpeggioPattern, beats: beats)
+          : sorted;
+
+      final Float64List chordDry = instrument == SynthInstrument.piano
+          ? _renderPianoDry(
+              ordered,
+              totalSamples: chordSamples,
+              arpeggio: arpeggio,
+              bpm: safeBpm,
+              lowMemoryMode: lowMemoryMode,
+            )
+          : (bank.isNotEmpty
+              ? _mixSampledGuitar(
+                  ordered,
+                  bank,
+                  chordSamples,
+                  arpeggio: arpeggio,
+                  bpm: safeBpm,
+                )
+              : _mixFallbackElectricGuitar(
+                  ordered,
+                  chordSamples,
+                  arpeggio: arpeggio,
+                  bpm: safeBpm,
+                ));
+
+      final int copyEnd = math.min(totalSamples, startSample + chordDry.length);
+      for (int s = startSample; s < copyEnd; s++) {
+        dryMix[s] += chordDry[s - startSample];
+      }
+    }
+
+    final Float64List wetMix = lowMemoryMode
+        ? dryMix
+        : (instrument == SynthInstrument.piano
+            ? _applyLoFiDreamPopPianoFx(dryMix)
+            : _applyDreamPopGuitarFx(dryMix));
+    _normalizeAndFadeTail(wetMix, loop ? 220 : 2205);
+
+    if (drumGroove != null && drumVolume > 0.001) {
+      final Float64List drums = CowdrumsEngine.renderGrooveBar(
+        groove: drumGroove,
+        kit: drumKit,
+        bpm: safeBpm,
+        beats: totalBeats,
+        totalSamples: totalSamples,
+      );
+      final double clampedDrumVol = drumVolume.clamp(0.0, 1.0);
+      for (int i = 0; i < totalSamples; i++) {
+        wetMix[i] =
+            _tanh(wetMix[i] * 0.85 + drums[i] * clampedDrumVol * 0.65);
+      }
+      _normalizeAndFadeTail(wetMix, loop ? 220 : 660);
+    }
+
+    return encodeWavPcm16(wetMix, sampleRate);
+  }
+
+  static Float64List _renderPianoDry(
+    List<int> notes, {
+    required int totalSamples,
+    required bool arpeggio,
+    required int bpm,
+    required bool lowMemoryMode,
+  }) {
+    final double rollStepSec =
+        arpeggio ? arpeggioStepSecForBpm(bpm) : 0.009;
+    final Float64List dryMix = Float64List(totalSamples);
+    final List<double> harmonics = lowMemoryMode
+        ? const <double>[1.0, 0.36, 0.16]
+        : const <double>[1.0, 0.36, 0.16, 0.07, 0.03];
+    const int attackSamples = 264;
+    final int lastIdx = math.max(1, notes.length - 1);
+
+    for (int nIdx = 0; nIdx < notes.length; nIdx++) {
+      final int midi = notes[nIdx];
+      final double freq = midiToFrequency(midi);
+      final int startSample = (nIdx * rollStepSec * sampleRate).round();
+      final double baseDecay = arpeggio
+          ? 2.6 + (midi - 48).clamp(0, 48) * 0.025
+          : 1.55 + (midi - 48).clamp(0, 48) * 0.025;
+      final double voiceGain = arpeggio ? 1.0 : 1.0 - 0.10 * (nIdx / lastIdx);
+
+      for (int i = startSample; i < totalSamples; i++) {
+        final int dt = i - startSample;
+        final double t = dt / sampleRate;
+        final double attack = dt < attackSamples
+            ? 0.5 * (1.0 - math.cos(math.pi * dt / attackSamples))
+            : 1.0;
+
+        double sample = 0.0;
+        for (int h = 0; h < harmonics.length; h++) {
+          final double hFreq = freq * (h + 1);
+          if (hFreq >= sampleRate * 0.45) {
+            break;
+          }
+          final double hDecay = baseDecay + h * 1.35;
+          sample += harmonics[h] *
+              math.exp(-t * hDecay) *
+              math.sin(2.0 * math.pi * hFreq * t);
+        }
+
+        dryMix[i] += sample * attack * voiceGain;
+      }
+    }
+    return dryMix;
+  }
+
   static List<int> _orderNotesForArpeggio(
     List<int> sortedNotes,
     ArpeggioPattern pattern, {

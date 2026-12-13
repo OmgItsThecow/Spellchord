@@ -265,6 +265,7 @@ class ExplorerController extends ChangeNotifier {
   bool _soundEnabled = true;
   bool _isPlayingProgression = false;
   Timer? _progressionTimer;
+  Timer? _progressionRestartDebounceTimer;
 
   String _activeHelpMessage = const AppStrings(AppLanguage.en).defaultHelpPrompt;
 
@@ -356,6 +357,8 @@ class ExplorerController extends ChangeNotifier {
   void dispose() {
     _progressionTimer?.cancel();
     _progressionTimer = null;
+    _progressionRestartDebounceTimer?.cancel();
+    _progressionRestartDebounceTimer = null;
     _audioPlayer?.dispose();
     super.dispose();
   }
@@ -437,12 +440,11 @@ class ExplorerController extends ChangeNotifier {
   void stopProgressionPlayback() {
     _progressionTimer?.cancel();
     _progressionTimer = null;
+    _progressionRestartDebounceTimer?.cancel();
+    _progressionRestartDebounceTimer = null;
     if (_isPlayingProgression) {
       _isPlayingProgression = false;
-      final ChordAudioPlayer? audioPlayer = _audioPlayer;
-      if (_enableAudio && audioPlayer != null) {
-        unawaited(audioPlayer.stopDrumLoop());
-      }
+      _stopAudio();
       notifyListeners();
     }
   }
@@ -490,21 +492,20 @@ class ExplorerController extends ChangeNotifier {
     return installed;
   }
 
-  void _syncDrumLoop() {
-    final ChordAudioPlayer? audioPlayer = _audioPlayer;
-    if (!_enableAudio || audioPlayer == null) return;
-    if (_isPlayingProgression && _isCowdrumsInstalled && _drumsEnabled) {
-      unawaited(
-        audioPlayer.startDrumLoop(
-          groove: _cowdrumsGroove,
-          kit: _cowdrumsKit,
-          bpm: _bpm,
-          volume: _drumVolume,
-          lowMemoryMode: _lowMemoryMode,
-        ),
+  void _scheduleProgressionRestart({bool debounced = false}) {
+    if (!_isPlayingProgression) return;
+    _progressionRestartDebounceTimer?.cancel();
+    if (debounced) {
+      _progressionRestartDebounceTimer = Timer(
+        const Duration(milliseconds: 180),
+        () {
+          if (_isPlayingProgression) {
+            _startProgressionPlayback();
+          }
+        },
       );
     } else {
-      unawaited(audioPlayer.stopDrumLoop());
+      _startProgressionPlayback();
     }
   }
 
@@ -512,7 +513,7 @@ class ExplorerController extends ChangeNotifier {
     if (!_isCowdrumsInstalled) return;
     _drumsEnabled = !_drumsEnabled;
     if (_isPlayingProgression) {
-      _syncDrumLoop();
+      _scheduleProgressionRestart();
     }
     notifyListeners();
   }
@@ -525,7 +526,7 @@ class ExplorerController extends ChangeNotifier {
     _cowdrumsKit = next.recommendedKit;
     _userCustomizedDrumGroove = true;
     if (_isPlayingProgression) {
-      _syncDrumLoop();
+      _scheduleProgressionRestart();
     }
     notifyListeners();
   }
@@ -535,7 +536,7 @@ class ExplorerController extends ChangeNotifier {
     _cowdrumsKit = groove.recommendedKit;
     _userCustomizedDrumGroove = true;
     if (_isPlayingProgression) {
-      _syncDrumLoop();
+      _scheduleProgressionRestart();
     }
     notifyListeners();
   }
@@ -545,7 +546,7 @@ class ExplorerController extends ChangeNotifier {
     final int nextIdx = (kits.indexOf(_cowdrumsKit) + 1) % kits.length;
     _cowdrumsKit = kits[nextIdx];
     if (_isPlayingProgression) {
-      _syncDrumLoop();
+      _scheduleProgressionRestart();
     }
     notifyListeners();
   }
@@ -555,7 +556,7 @@ class ExplorerController extends ChangeNotifier {
     if ((_drumVolume - clamped).abs() < 0.005) return;
     _drumVolume = clamped;
     if (_isPlayingProgression) {
-      _syncDrumLoop();
+      _scheduleProgressionRestart(debounced: true);
     }
     notifyListeners();
   }
@@ -566,16 +567,25 @@ class ExplorerController extends ChangeNotifier {
     final int clamped = value.clamp(50, 160);
     if (_bpm == clamped) return;
     _bpm = clamped;
+    if (_isPlayingProgression) {
+      _scheduleProgressionRestart(debounced: true);
+    }
     notifyListeners();
   }
 
   void toggleLoopPlayback() {
     _loopPlayback = !_loopPlayback;
+    if (_isPlayingProgression) {
+      _scheduleProgressionRestart();
+    }
     notifyListeners();
   }
 
   void toggleArpeggioMode() {
     _arpeggioMode = !_arpeggioMode;
+    if (_isPlayingProgression) {
+      _scheduleProgressionRestart();
+    }
     notifyListeners();
   }
 
@@ -584,6 +594,9 @@ class ExplorerController extends ChangeNotifier {
       return;
     }
     _arpeggioPattern = pattern;
+    if (_isPlayingProgression) {
+      _scheduleProgressionRestart();
+    }
     notifyListeners();
   }
 
@@ -600,14 +613,17 @@ class ExplorerController extends ChangeNotifier {
   void toggleChordBeats(int index) {
     if (index < 0 || index >= _progression.length) return;
     _chordBeats[index] = beatsForChord(index) == 4 ? 2 : 4;
+    if (_isPlayingProgression) {
+      _scheduleProgressionRestart();
+    }
     notifyListeners();
   }
 
-  void _scheduleNextProgressionStep() {
+  void _scheduleUiChordHighlight() {
     _progressionTimer?.cancel();
     if (!_isPlayingProgression || _progression.isEmpty) return;
     final int beats = beatsForChord(_selectedChordIndex);
-    final int stepMs = ((60000 / _bpm) * beats).round().clamp(350, 8000);
+    final int stepMs = ((60000 / _bpm) * beats).round().clamp(250, 10000);
     _progressionTimer = Timer(
       Duration(milliseconds: stepMs),
       () {
@@ -615,25 +631,77 @@ class ExplorerController extends ChangeNotifier {
         if (_selectedChordIndex + 1 >= _progression.length) {
           if (_loopPlayback) {
             _selectedChordIndex = 0;
-          } else {
+            _recomputeSelectionDetails();
+            notifyListeners();
+            _scheduleUiChordHighlight();
+          } else if (!_enableAudio || _audioPlayer == null) {
             stopProgressionPlayback();
-            return;
           }
-        } else {
-          _selectedChordIndex += 1;
+          return;
         }
+        _selectedChordIndex += 1;
         _recomputeSelectionDetails();
         notifyListeners();
-        playSelectedChord(force: true);
-        _scheduleNextProgressionStep();
+        _scheduleUiChordHighlight();
       },
+    );
+  }
+
+  void _startProgressionPlayback() {
+    _progressionTimer?.cancel();
+    _progressionRestartDebounceTimer?.cancel();
+    if (!_isPlayingProgression || _progression.isEmpty) return;
+
+    _selectedChordIndex = 0;
+    _recomputeSelectionDetails();
+    notifyListeners();
+
+    final ChordAudioPlayer? audioPlayer = _audioPlayer;
+    if (!_enableAudio || audioPlayer == null) {
+      _scheduleUiChordHighlight();
+      return;
+    }
+
+    final bool isGuitar = _visualizerMode == VisualizerMode.guitar;
+    final List<List<int>> chordMidiNotes = allActiveVoicingNotes();
+    final List<int> chordBeats = List<int>.generate(
+      _progression.length,
+      beatsForChord,
+      growable: false,
+    );
+
+    unawaited(
+      audioPlayer.playProgression(
+        chordMidiNotes: chordMidiNotes,
+        chordBeats: chordBeats,
+        instrument:
+            isGuitar ? SynthInstrument.guitar : SynthInstrument.piano,
+        arpeggio: _arpeggioMode,
+        arpeggioPattern: _arpeggioPattern,
+        bpm: _bpm,
+        drumGroove:
+            (_isCowdrumsInstalled && _drumsEnabled) ? _cowdrumsGroove : null,
+        drumKit: _cowdrumsKit,
+        drumVolume: _drumVolume,
+        lowMemoryMode: _lowMemoryMode,
+        loop: _loopPlayback,
+        onStarted: () {
+          if (_isPlayingProgression) {
+            _scheduleUiChordHighlight();
+          }
+        },
+        onComplete: () {
+          if (_isPlayingProgression && !_loopPlayback) {
+            stopProgressionPlayback();
+          }
+        },
+      ),
     );
   }
 
   void togglePlayProgression() {
     if (_isPlayingProgression) {
       stopProgressionPlayback();
-      _stopAudio();
       return;
     }
     if (_progression.isEmpty) {
@@ -643,12 +711,7 @@ class ExplorerController extends ChangeNotifier {
       _soundEnabled = true;
     }
     _isPlayingProgression = true;
-    _selectedChordIndex = 0;
-    _recomputeSelectionDetails();
-    notifyListeners();
-    _syncDrumLoop();
-    playSelectedChord(force: true);
-    _scheduleNextProgressionStep();
+    _startProgressionPlayback();
   }
 
   void dismissCredits({bool secretRockTap = false}) {
@@ -1376,7 +1439,11 @@ class ExplorerController extends ChangeNotifier {
     }
     _visualizerMode = mode;
     notifyListeners();
-    playSelectedChord();
+    if (_isPlayingProgression) {
+      _scheduleProgressionRestart();
+    } else {
+      playSelectedChord();
+    }
   }
 
   void toggleGuitarString(int stringIndex) {

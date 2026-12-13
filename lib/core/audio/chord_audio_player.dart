@@ -16,6 +16,8 @@ import 'guitar_sample_bank.dart';
 class ChordAudioPlayer {
   AudioPlayer? _player;
   AudioPlayer? _drumPlayer;
+  StreamSubscription<void>? _completeSub;
+  int _playGeneration = 0;
   bool _disposed = false;
 
   static const int _maxCacheEntries = 24;
@@ -40,11 +42,12 @@ class ChordAudioPlayer {
     if (_disposed || midiNotes.isEmpty || _isTestEnvironment) {
       return;
     }
+    final int gen = ++_playGeneration;
 
     if (instrument == SynthInstrument.guitar &&
         !GuitarSampleBank.instance.isLoaded) {
       await GuitarSampleBank.instance.ensureLoaded();
-      if (_disposed) {
+      if (_disposed || gen != _playGeneration) {
         return;
       }
     }
@@ -82,12 +85,129 @@ class ChordAudioPlayer {
       _wavCache[cacheKey] = wavBytes;
     }
 
+    if (_disposed || gen != _playGeneration) {
+      return;
+    }
+
     await runZonedGuarded<Future<void>>(
       () async {
         try {
+          await _completeSub?.cancel();
+          _completeSub = null;
+          await _drumPlayer?.stop();
           final AudioPlayer player = _player ??= AudioPlayer();
           await player.stop();
+          await player.setReleaseMode(ReleaseMode.stop);
           await player.play(BytesSource(wavBytes!, mimeType: 'audio/wav'));
+        } catch (_) {
+          // Ignore platform audio errors if no audio device is available.
+        }
+      },
+      (Object error, StackTrace stack) {
+        // Swallow unawaited plugin channel errors from AudioPlayer._create().
+      },
+    );
+  }
+
+  /// Renders and plays an entire chord progression as one continuous,
+  /// sample-accurate WAV buffer (including arpeggio and optional CowDrums).
+  Future<void> playProgression({
+    required List<List<int>> chordMidiNotes,
+    required List<int> chordBeats,
+    required SynthInstrument instrument,
+    bool arpeggio = false,
+    ArpeggioPattern arpeggioPattern = ArpeggioPattern.up,
+    int bpm = 90,
+    CowdrumsGroove? drumGroove,
+    CowdrumsKit drumKit = CowdrumsKit.room,
+    double drumVolume = 0.72,
+    bool lowMemoryMode = false,
+    bool loop = false,
+    VoidCallback? onStarted,
+    VoidCallback? onComplete,
+  }) async {
+    if (_disposed || chordMidiNotes.isEmpty) {
+      return;
+    }
+    if (_isTestEnvironment) {
+      onStarted?.call();
+      return;
+    }
+    final int gen = ++_playGeneration;
+
+    if (instrument == SynthInstrument.guitar &&
+        !GuitarSampleBank.instance.isLoaded) {
+      await GuitarSampleBank.instance.ensureLoaded();
+      if (_disposed || gen != _playGeneration) {
+        return;
+      }
+    }
+
+    final int safeBpm = bpm.clamp(40, 240);
+    final bool useCache =
+        !(arpeggio && arpeggioPattern == ArpeggioPattern.random);
+    final int maxEntries = lowMemoryMode ? 4 : 8;
+    final String chordsKey = <String>[
+      for (int i = 0; i < chordMidiNotes.length; i++)
+        '${(List<int>.from(chordMidiNotes[i])..sort()).join(",")}@${i < chordBeats.length ? chordBeats[i] : 4}',
+    ].join('|');
+    final String drumKey = drumGroove != null
+        ? ':drm_${drumGroove.id}_${drumKit.name}_${(drumVolume * 20).round()}'
+        : '';
+    final String cacheKey =
+        'prog:${instrument.name}:${lowMemoryMode ? "lm_" : ""}${loop ? "lp_" : ""}${arpeggio ? "arp_${arpeggioPattern.name}" : "chd"}:$safeBpm$drumKey:$chordsKey';
+
+    Uint8List? wavBytes = useCache ? _wavCache.remove(cacheKey) : null;
+    if (wavBytes == null) {
+      wavBytes = ChordSynthesizer.synthesizeProgressionWav(
+        chordMidiNotes: chordMidiNotes,
+        chordBeats: chordBeats,
+        instrument: instrument,
+        arpeggio: arpeggio,
+        arpeggioPattern: arpeggioPattern,
+        bpm: safeBpm,
+        drumGroove: drumGroove,
+        drumKit: drumKit,
+        drumVolume: drumVolume,
+        lowMemoryMode: lowMemoryMode,
+        loop: loop,
+      );
+      if (useCache) {
+        while (_wavCache.length >= maxEntries) {
+          _wavCache.remove(_wavCache.keys.first);
+        }
+        _wavCache[cacheKey] = wavBytes;
+      }
+    } else {
+      _wavCache[cacheKey] = wavBytes;
+    }
+
+    if (_disposed || gen != _playGeneration) {
+      return;
+    }
+
+    await runZonedGuarded<Future<void>>(
+      () async {
+        try {
+          await _completeSub?.cancel();
+          _completeSub = null;
+          await _drumPlayer?.stop();
+          final AudioPlayer player = _player ??= AudioPlayer();
+          await player.stop();
+          await player.setReleaseMode(
+            loop ? ReleaseMode.loop : ReleaseMode.stop,
+          );
+          if (!loop && onComplete != null) {
+            _completeSub = player.onPlayerComplete.listen((_) {
+              if (!_disposed && gen == _playGeneration) {
+                onComplete();
+              }
+            });
+          }
+          await player.play(BytesSource(wavBytes!, mimeType: 'audio/wav'));
+          if (!_disposed && gen == _playGeneration) {
+            onStarted?.call();
+          }
         } catch (_) {
           // Ignore platform audio errors if no audio device is available.
         }
@@ -164,6 +284,11 @@ class ChordAudioPlayer {
     if (_disposed || _isTestEnvironment) {
       return;
     }
+    _playGeneration++;
+    try {
+      await _completeSub?.cancel();
+      _completeSub = null;
+    } catch (_) {}
     try {
       await _player?.stop();
     } catch (_) {}
@@ -177,6 +302,9 @@ class ChordAudioPlayer {
       return;
     }
     _disposed = true;
+    _playGeneration++;
+    _completeSub?.cancel();
+    _completeSub = null;
     _wavCache.clear();
     try {
       _player?.dispose();

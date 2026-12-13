@@ -281,7 +281,7 @@ class CowdrumsEngine {
 
     final Map<CowdrumsVoice, Float64List> bank = _getKitSamples(kit);
     final int safeBpm = bpm.clamp(40, 240);
-    final int totalSteps = beats.clamp(1, 8) * 4;
+    final int totalSteps = beats.clamp(1, 128) * 4;
     final double baseStepSec = 15.0 / safeBpm;
     final double swingDelaySec =
         (groove.swing.clamp(0.0, 0.70) * 0.45) * baseStepSec;

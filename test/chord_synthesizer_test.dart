@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:harmonic_explorer/core/audio/chord_synthesizer.dart';
+import 'package:harmonic_explorer/core/audio/cowdrums_engine.dart';
 import 'package:harmonic_explorer/core/audio/guitar_sample_bank.dart';
 import 'package:harmonic_explorer/core/audio/midi_exporter.dart';
 import 'package:harmonic_explorer/services/cowdrums_detector.dart';
@@ -130,6 +131,60 @@ void main() {
       expect(tempFile.existsSync(), isTrue);
       expect(tempFile.path.endsWith('.mid'), isTrue);
       expect(tempFile.lengthSync(), greaterThan(30));
+    });
+
+    test('synthesizeProgressionWav renders sample-accurate loop and tail buffers', () {
+      const List<List<int>> chords = <List<int>>[
+        <int>[48, 52, 55, 59], // Cmaj7 (4 beats)
+        <int>[45, 52, 55, 60], // Am7   (4 beats)
+        <int>[50, 53, 57, 60], // Dm7   (2 beats)
+        <int>[43, 50, 53, 59], // G7    (2 beats)
+      ];
+      const List<int> beats = <int>[4, 4, 2, 2]; // 12 total beats
+
+      final Uint8List loopWav120 = ChordSynthesizer.synthesizeProgressionWav(
+        chordMidiNotes: chords,
+        chordBeats: beats,
+        instrument: SynthInstrument.piano,
+        arpeggio: true,
+        arpeggioPattern: ArpeggioPattern.upDown,
+        bpm: 120,
+        loop: true,
+      );
+      // 12 beats at 120 BPM = 6.0 seconds exact
+      final int expectedLoopBytes120 =
+          44 + (6.0 * ChordSynthesizer.sampleRate).round() * 2;
+      expect(String.fromCharCodes(loopWav120.sublist(0, 4)), 'RIFF');
+      expect(String.fromCharCodes(loopWav120.sublist(8, 12)), 'WAVE');
+      expect(loopWav120.length, expectedLoopBytes120);
+
+      final Uint8List tailWav120 = ChordSynthesizer.synthesizeProgressionWav(
+        chordMidiNotes: chords,
+        chordBeats: beats,
+        instrument: SynthInstrument.piano,
+        arpeggio: true,
+        arpeggioPattern: ArpeggioPattern.upDown,
+        bpm: 120,
+        loop: false,
+      );
+      final int expectedTailBytes120 = expectedLoopBytes120 +
+          (1.15 * ChordSynthesizer.sampleRate).round() * 2;
+      expect(tailWav120.length, expectedTailBytes120);
+
+      final Uint8List loopWav60 = ChordSynthesizer.synthesizeProgressionWav(
+        chordMidiNotes: chords,
+        chordBeats: beats,
+        instrument: SynthInstrument.guitar,
+        bpm: 60,
+        drumGroove: CowdrumsEngine.grooves.first,
+        drumKit: CowdrumsKit.room,
+        drumVolume: 0.72,
+        loop: true,
+      );
+      // 12 beats at 60 BPM = 12.0 seconds exact (2x length of 120 BPM)
+      final int expectedLoopBytes60 =
+          44 + (12.0 * ChordSynthesizer.sampleRate).round() * 2;
+      expect(loopWav60.length, expectedLoopBytes60);
     });
   });
 
