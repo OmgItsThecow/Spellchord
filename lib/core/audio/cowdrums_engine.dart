@@ -227,20 +227,34 @@ class CowdrumsEngine {
   static CowdrumsGroove autoGrooveForPreset(String? presetName) {
     switch (presetName) {
       case 'Dream Pop':
+      case 'Lydian Dreamscape':
+      case 'Cinematic Chromatic Mediant':
         return grooveById('dreampop_lush');
       case 'Pop Anthem + Minor iv':
+      case 'Creep / Chromatic Major':
+      case 'Canon / Pachelbel':
         return grooveById('indiepop_bedroom');
       case '50s / Soul Turnaround':
       case 'Neo-Soul Extended':
+      case 'Dorian Funk Vamp':
+      case 'Gospel Walk-Up':
         return grooveById('funk_neosoul_swung');
       case 'Royal Road (J-Pop)':
+      case 'Epic Minor Axis':
+      case 'City Pop / Backdoor':
         return grooveById('pop_four_on_floor');
       case 'Marusa (Just the Two of Us)':
         return grooveById('hiphop_boombap_90s');
       case 'Bossa Nova Turnaround':
+      case 'Andalusian Cadence':
+      case 'Phrygian Flamenco':
         return grooveById('latin_bossa_nova');
       case 'ii-V-I + Sec Dom':
+      case 'Jazz Blues Turnaround':
+      case 'Autumn Leaves Cycle':
         return grooveById('jazz_bebop_swing');
+      case 'Mixolydian Classic Rock':
+        return grooveById('rock_classic_8th');
       default:
         return grooveById('dreampop_lush');
     }

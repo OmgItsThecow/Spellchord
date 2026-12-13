@@ -730,6 +730,7 @@ class KeyCenterBar extends StatelessWidget {
   }
 
   void _openPresetsSheet(BuildContext context) {
+    PresetCategory selectedCategory = PresetCategory.all;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppDarkTheme.cardSurface,
@@ -738,102 +739,209 @@ class KeyCenterBar extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (BuildContext sheetContext) {
-        return ListenableBuilder(
-          listenable: controller,
-          builder: (BuildContext _, Widget? __) {
-            final bool isEs = controller.language == AppLanguage.es;
-            final AppStrings strings = controller.strings;
-            final List<String> allPresets = controller.allPresetNames;
-            return DraggableScrollableSheet(
-              expand: false,
-              initialChildSize: 0.65,
-              minChildSize: 0.4,
-              maxChildSize: 0.88,
-              builder: (BuildContext _, ScrollController scrollController) {
-                return SafeArea(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 16, 10),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: <Widget>[
-                            Text(
-                              isEs ? 'Progresiones' : 'Presets',
-                              style: const TextStyle(
-                                color: AppDarkTheme.textPrimary,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            OutlinedButton(
-                              onPressed: () {
-                                Navigator.of(sheetContext).pop();
-                                showSavePresetDialog(
-                                  context: context,
-                                  controller: controller,
-                                );
-                              },
-                              child: Text(strings.savePresetLabel),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Divider(height: 1, color: AppDarkTheme.borderSubtle),
-                      Expanded(
-                        child: ListView.builder(
-                          controller: scrollController,
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-                          itemCount: allPresets.length,
-                          itemBuilder: (BuildContext _, int index) {
-                            final String name = allPresets[index];
-                            final bool isUser = controller.isUserPreset(name);
-                            final bool selected =
-                                controller.activePresetName == name;
-                            final String displayName = isUser
-                                ? '★ $name'
-                                : strings.presetDisplayName(name);
-                            return ListTile(
-                              dense: true,
-                              selected: selected,
-                              selectedTileColor: AppDarkTheme.tonicColor
-                                  .withValues(alpha: 0.12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              title: Text(
-                                displayName,
-                                style: TextStyle(
-                                  color: selected
-                                      ? AppDarkTheme.tonicColor
-                                      : AppDarkTheme.textPrimary,
-                                  fontWeight: selected
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
+        return StatefulBuilder(
+          builder: (BuildContext _, StateSetter setSheetState) {
+            return ListenableBuilder(
+              listenable: controller,
+              builder: (BuildContext _, Widget? __) {
+                final bool isEs = controller.language == AppLanguage.es;
+                final AppStrings strings = controller.strings;
+                final List<String> allPresets = controller.allPresetNames;
+                final List<String> filteredPresets = allPresets.where((String name) {
+                  final bool isUser = controller.isUserPreset(name);
+                  switch (selectedCategory) {
+                    case PresetCategory.all:
+                      return true;
+                    case PresetCategory.saved:
+                      return isUser;
+                    default:
+                      return !isUser &&
+                          ExplorerController.categoryForPreset(name) ==
+                              selectedCategory;
+                  }
+                }).toList(growable: false);
+
+                String categoryLabel(PresetCategory cat) {
+                  switch (cat) {
+                    case PresetCategory.all:
+                      return isEs ? 'Todas' : 'All';
+                    case PresetCategory.popIndie:
+                      return isEs ? 'Pop e Indie' : 'Pop & Indie';
+                    case PresetCategory.jazzSoul:
+                      return isEs ? 'Jazz y Soul' : 'Jazz & Soul';
+                    case PresetCategory.modalGroove:
+                      return isEs ? 'Modal y Groove' : 'Modal & Groove';
+                    case PresetCategory.darkCinematic:
+                      return isEs ? 'Oscuro y Cine' : 'Dark & Cinematic';
+                    case PresetCategory.saved:
+                      return isEs ? 'Guardadas' : 'Saved';
+                  }
+                }
+
+                return DraggableScrollableSheet(
+                  expand: false,
+                  initialChildSize: 0.72,
+                  minChildSize: 0.45,
+                  maxChildSize: 0.9,
+                  builder:
+                      (BuildContext _, ScrollController scrollController) {
+                    return SafeArea(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 16, 16, 8),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: <Widget>[
+                                Text(
+                                  isEs ? 'Progresiones' : 'Presets',
+                                  style: const TextStyle(
+                                    color: AppDarkTheme.textPrimary,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
-                              ),
-                              trailing: isUser
-                                  ? IconButton(
-                                      icon: const Icon(
-                                        Icons.delete_outline_rounded,
-                                        size: 18,
-                                        color: AppDarkTheme.textMuted,
+                                OutlinedButton(
+                                  onPressed: () {
+                                    Navigator.of(sheetContext).pop();
+                                    showSavePresetDialog(
+                                      context: context,
+                                      controller: controller,
+                                    );
+                                  },
+                                  child: Text(strings.savePresetLabel),
+                                ),
+                              ],
+                            ),
+                          ),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                            child: Row(
+                              children: PresetCategory.values
+                                  .map((PresetCategory cat) {
+                                final bool isSelected =
+                                    selectedCategory == cat;
+                                return Padding(
+                                  padding: const EdgeInsets.only(right: 6),
+                                  child: ChoiceChip(
+                                    label: Text(
+                                      categoryLabel(cat),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
                                       ),
-                                      onPressed: () =>
-                                          controller.deleteUserPreset(name),
-                                    )
-                                  : null,
-                              onTap: () {
-                                controller.loadPresetProgression(name);
-                                Navigator.of(sheetContext).pop();
-                              },
-                            );
-                          },
-                        ),
+                                    ),
+                                    selected: isSelected,
+                                    onSelected: (_) => setSheetState(
+                                      () => selectedCategory = cat,
+                                    ),
+                                  ),
+                                );
+                              }).toList(growable: false),
+                            ),
+                          ),
+                          const Divider(
+                            height: 1,
+                            color: AppDarkTheme.borderSubtle,
+                          ),
+                          Expanded(
+                            child: filteredPresets.isEmpty
+                                ? Center(
+                                    child: Text(
+                                      isEs
+                                          ? 'Aún no tienes progresiones guardadas.'
+                                          : 'No saved progressions yet.',
+                                      style: const TextStyle(
+                                        color: AppDarkTheme.textMuted,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  )
+                                : ListView.builder(
+                                    controller: scrollController,
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      8,
+                                      16,
+                                      20,
+                                    ),
+                                    itemCount: filteredPresets.length,
+                                    itemBuilder: (BuildContext _, int index) {
+                                      final String name =
+                                          filteredPresets[index];
+                                      final bool isUser =
+                                          controller.isUserPreset(name);
+                                      final bool selected =
+                                          controller.activePresetName == name;
+                                      final String displayName = isUser
+                                          ? '★ $name'
+                                          : strings.presetDisplayName(name);
+                                      final String subtitle = isUser
+                                          ? (isEs
+                                              ? 'Progresión personalizada'
+                                              : 'Custom progression')
+                                          : ExplorerController.presetSubtitle(
+                                              name,
+                                              isEs: isEs,
+                                            );
+                                      return ListTile(
+                                        dense: true,
+                                        selected: selected,
+                                        selectedTileColor: AppDarkTheme
+                                            .tonicColor
+                                            .withValues(alpha: 0.12),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        title: Text(
+                                          displayName,
+                                          style: TextStyle(
+                                            color: selected
+                                                ? AppDarkTheme.tonicColor
+                                                : AppDarkTheme.textPrimary,
+                                            fontWeight: selected
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                          ),
+                                        ),
+                                        subtitle: Text(
+                                          subtitle,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: AppDarkTheme.textMuted,
+                                            fontSize: 11.5,
+                                          ),
+                                        ),
+                                        trailing: isUser
+                                            ? IconButton(
+                                                icon: const Icon(
+                                                  Icons.delete_outline_rounded,
+                                                  size: 18,
+                                                  color: AppDarkTheme.textMuted,
+                                                ),
+                                                onPressed: () => controller
+                                                    .deleteUserPreset(name),
+                                              )
+                                            : null,
+                                        onTap: () {
+                                          controller
+                                              .loadPresetProgression(name);
+                                          Navigator.of(sheetContext).pop();
+                                        },
+                                      );
+                                    },
+                                  ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    );
+                  },
                 );
               },
             );

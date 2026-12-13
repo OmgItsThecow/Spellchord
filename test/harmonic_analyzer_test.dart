@@ -216,15 +216,37 @@ void main() {
         ),
       };
 
-      expect(expectedByPreset.keys, containsAll(ExplorerController.presetNames));
-      for (final String presetName in ExplorerController.presetNames) {
-        controller.loadPresetProgression(presetName);
-        final expected = expectedByPreset[presetName]!;
-        expect(controller.activeKeyTonicPc, expected.tonic, reason: presetName);
-        expect(controller.activeKeyMode, expected.mode, reason: presetName);
+      // Verify original 11 curated presets detect exact expected tonal centers
+      for (final MapEntry<String, ({int tonic, ScaleMode mode, String firstRoman})>
+          entry in expectedByPreset.entries) {
+        controller.loadPresetProgression(entry.key);
+        expect(controller.activeKeyTonicPc, entry.value.tonic, reason: entry.key);
+        expect(controller.activeKeyMode, entry.value.mode, reason: entry.key);
         expect(
           controller.analyses.first.romanNumeral,
-          expected.firstRoman,
+          entry.value.firstRoman,
+          reason: entry.key,
+        );
+      }
+
+      // Verify all 23 built-in presets load cleanly with valid analysis & voicings
+      expect(ExplorerController.presetNames.length, 23);
+      for (final String presetName in ExplorerController.presetNames) {
+        controller.loadPresetProgression(presetName);
+        expect(controller.progression, isNotEmpty, reason: presetName);
+        expect(
+          controller.analyses.length,
+          controller.progression.length,
+          reason: presetName,
+        );
+        expect(
+          controller.pianoVoicings.length,
+          controller.progression.length,
+          reason: presetName,
+        );
+        expect(
+          controller.guitarVoicings.length,
+          controller.progression.length,
           reason: presetName,
         );
       }

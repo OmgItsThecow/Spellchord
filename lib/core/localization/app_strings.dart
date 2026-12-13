@@ -143,11 +143,35 @@ class AppStrings {
             ? 'Jazz ii-V-I + Dom. Sec. (Dm9–G13–Cmaj9–A7b9)'
             : 'ii-V-I + Sec Dom (Dm9–G13–Cmaj9–A7b9)';
       case 'Modal Interchange':
-        return isEs ? 'Intercambio Modal (bVI–bVII–iv)' : 'Modal Interchange';
+        return isEs ? 'Intercambio Modal' : 'Modal Interchange';
       case 'Diminished Passing':
         return isEs ? 'Acordes de Paso Disminuidos' : 'Diminished Passing';
       case 'Neo-Soul Extended':
         return isEs ? 'Neo-Soul Extendido' : 'Neo-Soul Extended';
+      case 'Creep / Chromatic Major':
+        return isEs ? 'Creep / Cromática Mayor' : 'Creep / Chromatic Major';
+      case 'Epic Minor Axis':
+        return isEs ? 'Eje Menor Épico' : 'Epic Minor Axis';
+      case 'Canon / Pachelbel':
+        return 'Canon / Pachelbel';
+      case 'City Pop / Backdoor':
+        return isEs ? 'City Pop / Cadencia Backdoor' : 'City Pop / Backdoor';
+      case 'Dorian Funk Vamp':
+        return isEs ? 'Groove Dórico Funk' : 'Dorian Funk Vamp';
+      case 'Mixolydian Classic Rock':
+        return isEs ? 'Rock Clásico Mixolidio' : 'Mixolydian Classic Rock';
+      case 'Lydian Dreamscape':
+        return isEs ? 'Paisaje Lidio' : 'Lydian Dreamscape';
+      case 'Phrygian Flamenco':
+        return isEs ? 'Flamenco Frigio' : 'Phrygian Flamenco';
+      case 'Jazz Blues Turnaround':
+        return isEs ? 'Vuelta Jazz Blues' : 'Jazz Blues Turnaround';
+      case 'Gospel Walk-Up':
+        return isEs ? 'Subida Góspel' : 'Gospel Walk-Up';
+      case 'Autumn Leaves Cycle':
+        return isEs ? 'Ciclo Autumn Leaves' : 'Autumn Leaves Cycle';
+      case 'Cinematic Chromatic Mediant':
+        return isEs ? 'Mediante Cromática de Cine' : 'Cinematic Chromatic Mediant';
       default:
         return presetKey;
     }

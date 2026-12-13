@@ -27,6 +27,15 @@ enum VisualizerMode {
   guitar,
 }
 
+enum PresetCategory {
+  all,
+  popIndie,
+  jazzSoul,
+  modalGroove,
+  darkCinematic,
+  saved,
+}
+
 /// Central reactive state controller driving harmonic analysis, MIDI voice
 /// leading, modal interchange suggestions, and piano/guitar visualizers.
 class ExplorerController extends ChangeNotifier {
@@ -48,16 +57,161 @@ class ExplorerController extends ChangeNotifier {
   static const List<String> presetNames = <String>[
     'Dream Pop',
     'Pop Anthem + Minor iv',
-    '50s / Soul Turnaround',
-    'Andalusian Cadence',
+    'Creep / Chromatic Major',
+    'Epic Minor Axis',
+    'Canon / Pachelbel',
+    'City Pop / Backdoor',
     'Royal Road (J-Pop)',
+    '50s / Soul Turnaround',
     'Marusa (Just the Two of Us)',
     'Bossa Nova Turnaround',
     'ii-V-I + Sec Dom',
-    'Modal Interchange',
-    'Diminished Passing',
+    'Jazz Blues Turnaround',
+    'Gospel Walk-Up',
+    'Autumn Leaves Cycle',
     'Neo-Soul Extended',
+    'Diminished Passing',
+    'Dorian Funk Vamp',
+    'Mixolydian Classic Rock',
+    'Lydian Dreamscape',
+    'Modal Interchange',
+    'Andalusian Cadence',
+    'Phrygian Flamenco',
+    'Cinematic Chromatic Mediant',
   ];
+
+  static PresetCategory categoryForPreset(String name) {
+    switch (name) {
+      case 'Dream Pop':
+      case 'Pop Anthem + Minor iv':
+      case 'Creep / Chromatic Major':
+      case 'Epic Minor Axis':
+      case 'Canon / Pachelbel':
+      case 'City Pop / Backdoor':
+      case 'Royal Road (J-Pop)':
+        return PresetCategory.popIndie;
+      case '50s / Soul Turnaround':
+      case 'Marusa (Just the Two of Us)':
+      case 'Bossa Nova Turnaround':
+      case 'ii-V-I + Sec Dom':
+      case 'Jazz Blues Turnaround':
+      case 'Gospel Walk-Up':
+      case 'Autumn Leaves Cycle':
+      case 'Neo-Soul Extended':
+      case 'Diminished Passing':
+        return PresetCategory.jazzSoul;
+      case 'Dorian Funk Vamp':
+      case 'Mixolydian Classic Rock':
+      case 'Lydian Dreamscape':
+      case 'Modal Interchange':
+        return PresetCategory.modalGroove;
+      case 'Andalusian Cadence':
+      case 'Phrygian Flamenco':
+      case 'Cinematic Chromatic Mediant':
+        return PresetCategory.darkCinematic;
+      default:
+        return PresetCategory.popIndie;
+    }
+  }
+
+  static String presetSubtitle(String name, {bool isEs = false}) {
+    switch (name) {
+      case 'Dream Pop':
+        return isEs
+            ? 'Nostálgico · IVΔ7 – iii7 – ii7 – IΔ7/5'
+            : 'Nostalgic · IVΔ7 – iii7 – ii7 – IΔ7/5';
+      case 'Pop Anthem + Minor iv':
+        return isEs
+            ? 'Clásico · I – V – vi – IV – iv – I'
+            : 'Anthemic · I – V – vi – IV – iv – I';
+      case 'Creep / Chromatic Major':
+        return isEs
+            ? 'Agridulce · I – III7 – IV – iv'
+            : 'Bittersweet · I – III7 – IV – iv';
+      case 'Epic Minor Axis':
+        return isEs
+            ? 'Moderno · i – bVI – bIII – bVII'
+            : 'Modern · i – bVI – bIII – bVII';
+      case 'Canon / Pachelbel':
+        return isEs
+            ? 'Bajo descendente · I – V – vi – iii – IV – I – IV – V'
+            : 'Stepwise bass · I – V – vi – iii – IV – I – IV – V';
+      case 'City Pop / Backdoor':
+        return isEs
+            ? 'Suave · IVΔ7 – iv7 – bVII9 – IΔ9'
+            : 'Lush · IVΔ7 – iv7 – bVII9 – IΔ9';
+      case 'Royal Road (J-Pop)':
+        return isEs
+            ? 'Emotivo · IVΔ7 – V7 – iii7 – vi7'
+            : 'Uplifting · IVΔ7 – V7 – iii7 – vi7';
+      case '50s / Soul Turnaround':
+        return isEs
+            ? 'Cálido · I – vi7 – ii7 – V7'
+            : 'Warm · I – vi7 – ii7 – V7';
+      case 'Marusa (Just the Two of Us)':
+        return isEs
+            ? 'Groove · IVΔ7 – iii7 – vi7 – v7 – I7'
+            : 'Groove · IVΔ7 – iii7 – vi7 – v7 – I7';
+      case 'Bossa Nova Turnaround':
+        return isEs
+            ? 'Relajado · IΔ7 – II9 – ii7 – V13 – IΔ9'
+            : 'Laid-back · IΔ7 – II9 – ii7 – V13 – IΔ9';
+      case 'ii-V-I + Sec Dom':
+        return isEs
+            ? 'Jazz · ii9 – V13 – IΔ9 – V7/ii'
+            : 'Jazz · ii9 – V13 – IΔ9 – V7/ii';
+      case 'Jazz Blues Turnaround':
+        return isEs
+            ? 'Blues · I7 – IV9 – I7 – VI7 – ii7 – V13'
+            : 'Blues · I7 – IV9 – I7 – VI7 – ii7 – V13';
+      case 'Gospel Walk-Up':
+        return isEs
+            ? 'Inversiones · I – I/3 – IV – #iv°7 – I/5'
+            : 'Slash bass · I – I/3 – IV – #iv°7 – I/5';
+      case 'Autumn Leaves Cycle':
+        return isEs
+            ? 'Círculo de quintas · ii7 – V7 – IΔ7 – IVΔ7 – viiø7'
+            : 'Circle of 5ths · ii7 – V7 – IΔ7 – IVΔ7 – viiø7';
+      case 'Neo-Soul Extended':
+        return isEs
+            ? 'Tensiones · i9 – iv9 – bVII13 – bIIIΔ9'
+            : 'Extended · i9 – iv9 – bVII13 – bIIIΔ9';
+      case 'Diminished Passing':
+        return isEs
+            ? 'Cromático · IΔ7 – #i°7 – ii7 – #ii°7 – iii7'
+            : 'Chromatic · IΔ7 – #i°7 – ii7 – #ii°7 – iii7';
+      case 'Dorian Funk Vamp':
+        return isEs
+            ? 'Dórico · i9 – IV13'
+            : 'Dorian · i9 – IV13';
+      case 'Mixolydian Classic Rock':
+        return isEs
+            ? 'Mixolidio · I – bVII – IV – I'
+            : 'Mixolydian · I – bVII – IV – I';
+      case 'Lydian Dreamscape':
+        return isEs
+            ? 'Lidio · IΔ7 – II(add9) – IΔ7 – vii7'
+            : 'Lydian · IΔ7 – II(add9) – IΔ7 – vii7';
+      case 'Modal Interchange':
+        return isEs
+            ? 'Acordes prestados · IΔ7 – bVIΔ7 – bVII7 – iv7'
+            : 'Borrowed chords · IΔ7 – bVIΔ7 – bVII7 – iv7';
+      case 'Andalusian Cadence':
+        return isEs
+            ? 'Flamenco · i – bVII – bVIΔ7 – V7'
+            : 'Flamenco · i – bVII – bVIΔ7 – V7';
+      case 'Phrygian Flamenco':
+        return isEs
+            ? 'Frigio oscuro · i – bIIΔ7 – bIII – bIIΔ7'
+            : 'Dark Phrygian · i – bIIΔ7 – bIII – bIIΔ7';
+      case 'Cinematic Chromatic Mediant':
+        return isEs
+            ? 'Cinematográfico · IΔ7 – bIIIΔ7 – bVIΔ7 – V7(b9)'
+            : 'Cinematic · IΔ7 – bIIIΔ7 – bVIΔ7 – V7(b9)';
+      default:
+        return isEs ? 'Progresión guardada' : 'Saved progression';
+    }
+  }
 
   static const Set<int> _flatKeyTonics = <int>{1, 3, 5, 6, 8, 10};
 
@@ -1449,6 +1603,142 @@ class ExplorerController extends ChangeNotifier {
             alterations: const {ChordAlteration.flat9, ChordAlteration.flat13},
           ), // G7(b9,b13)
           ChordSpec.minor7(0, id: 'ns_8', extensions: const {ChordExtension.ninth}), // Cm9
+        ];
+      case 'Creep / Chromatic Major':
+        return <ChordSpec>[
+          ChordSpec.major(0, id: 'cr_1'), // C (I)
+          ChordSpec.dominant7(4, id: 'cr_2'), // E7 (V7/vi)
+          ChordSpec.major(5, id: 'cr_3'), // F (IV)
+          ChordSpec.minor(5, id: 'cr_4'), // Fm (iv)
+        ];
+      case 'Epic Minor Axis':
+        return <ChordSpec>[
+          ChordSpec.minor(9, id: 'em_1'), // Am (i)
+          ChordSpec.major(5, id: 'em_2'), // F (bVI)
+          ChordSpec.major(0, id: 'em_3'), // C (bIII)
+          ChordSpec.major(7, id: 'em_4'), // G (bVII)
+        ];
+      case 'Canon / Pachelbel':
+        return <ChordSpec>[
+          ChordSpec.major(2, id: 'can_1'), // D (I)
+          ChordSpec.major(9, id: 'can_2'), // A (V)
+          ChordSpec.minor(11, id: 'can_3'), // Bm (vi)
+          ChordSpec.minor(6, id: 'can_4'), // F#m (iii)
+          ChordSpec.major(7, id: 'can_5'), // G (IV)
+          ChordSpec.major(2, id: 'can_6'), // D (I)
+          ChordSpec.major(7, id: 'can_7'), // G (IV)
+          ChordSpec.major(9, id: 'can_8'), // A (V)
+        ];
+      case 'City Pop / Backdoor':
+        return <ChordSpec>[
+          ChordSpec.major7(5, id: 'cp_1'), // Fmaj7 (IVΔ7)
+          ChordSpec.minor7(5, id: 'cp_2'), // Fm7 (iv7)
+          ChordSpec.dominant7(
+            10,
+            id: 'cp_3',
+            extensions: const <ChordExtension>{ChordExtension.ninth},
+          ), // Bb9 (bVII9)
+          ChordSpec.major7(
+            0,
+            id: 'cp_4',
+            extensions: const <ChordExtension>{ChordExtension.ninth},
+          ), // Cmaj9 (IΔ9)
+        ];
+      case 'Dorian Funk Vamp':
+        return <ChordSpec>[
+          ChordSpec.minor7(
+            2,
+            id: 'dor_1',
+            extensions: const <ChordExtension>{ChordExtension.ninth},
+          ), // Dm9 (i9)
+          ChordSpec.dominant7(
+            7,
+            id: 'dor_2',
+            extensions: const <ChordExtension>{ChordExtension.thirteenth},
+          ), // G13 (IV13)
+        ];
+      case 'Mixolydian Classic Rock':
+        return <ChordSpec>[
+          ChordSpec.major(7, id: 'mix_1'), // G (I)
+          ChordSpec.major(5, id: 'mix_2'), // F (bVII)
+          ChordSpec.major(0, id: 'mix_3'), // C (IV)
+          ChordSpec.major(7, id: 'mix_4'), // G (I)
+        ];
+      case 'Lydian Dreamscape':
+        return <ChordSpec>[
+          ChordSpec.major7(0, id: 'lyd_1'), // Cmaj7 (IΔ7)
+          const ChordSpec(
+            id: 'lyd_2',
+            rootPc: 2,
+            triad: TriadQuality.major,
+            extensions: <ChordExtension>{ChordExtension.add9},
+          ), // D(add9) (II)
+          ChordSpec.major7(0, id: 'lyd_3'), // Cmaj7 (IΔ7)
+          ChordSpec.minor7(11, id: 'lyd_4'), // Bm7 (vii7)
+        ];
+      case 'Phrygian Flamenco':
+        return <ChordSpec>[
+          ChordSpec.minor(4, id: 'phr_1'), // Em (i)
+          ChordSpec.major7(5, id: 'phr_2'), // Fmaj7 (bIIΔ7)
+          ChordSpec.major(7, id: 'phr_3'), // G (bIII)
+          ChordSpec.major7(5, id: 'phr_4'), // Fmaj7 (bIIΔ7)
+        ];
+      case 'Jazz Blues Turnaround':
+        return <ChordSpec>[
+          ChordSpec.dominant7(10, id: 'jb_1'), // Bb7 (I7)
+          ChordSpec.dominant7(
+            3,
+            id: 'jb_2',
+            extensions: const <ChordExtension>{ChordExtension.ninth},
+          ), // Eb9 (IV9)
+          ChordSpec.dominant7(10, id: 'jb_3'), // Bb7 (I7)
+          ChordSpec.dominant7(7, id: 'jb_4'), // G7 (V7/ii)
+          ChordSpec.minor7(0, id: 'jb_5'), // Cm7 (ii7)
+          ChordSpec.dominant7(
+            5,
+            id: 'jb_6',
+            extensions: const <ChordExtension>{ChordExtension.thirteenth},
+          ), // F13 (V13)
+        ];
+      case 'Gospel Walk-Up':
+        return <ChordSpec>[
+          ChordSpec.major(0, id: 'gos_1'), // C (I)
+          ChordSpec.major(0, id: 'gos_2').copyWith(manualInversion: 1), // C/E
+          ChordSpec.major(5, id: 'gos_3'), // F (IV)
+          ChordSpec.dim7(6, id: 'gos_4'), // F#dim7 (#iv°7)
+          ChordSpec.major(0, id: 'gos_5').copyWith(manualInversion: 2), // C/G
+          ChordSpec.dominant7(9, id: 'gos_6'), // A7 (V7/ii)
+          ChordSpec.minor7(2, id: 'gos_7'), // Dm7 (ii7)
+          ChordSpec.dominant7(
+            7,
+            id: 'gos_8',
+            extensions: const <ChordExtension>{ChordExtension.thirteenth},
+          ), // G13 (V13)
+        ];
+      case 'Autumn Leaves Cycle':
+        return <ChordSpec>[
+          ChordSpec.minor7(0, id: 'al_1'), // Cm7 (ii7 in Bb / iv7 in Gm)
+          ChordSpec.dominant7(5, id: 'al_2'), // F7 (V7)
+          ChordSpec.major7(10, id: 'al_3'), // Bbmaj7 (IΔ7)
+          ChordSpec.major7(3, id: 'al_4'), // Ebmaj7 (IVΔ7)
+          ChordSpec.halfDim7(9, id: 'al_5'), // Am7b5 (viiø7)
+          ChordSpec.dominant7(
+            2,
+            id: 'al_6',
+            alterations: const <ChordAlteration>{ChordAlteration.flat9},
+          ), // D7(b9) (V7/vi)
+          ChordSpec.minor7(7, id: 'al_7'), // Gm7 (vi7)
+        ];
+      case 'Cinematic Chromatic Mediant':
+        return <ChordSpec>[
+          ChordSpec.major7(0, id: 'cm_1'), // Cmaj7 (IΔ7)
+          ChordSpec.major7(3, id: 'cm_2'), // Ebmaj7 (bIIIΔ7)
+          ChordSpec.major7(8, id: 'cm_3'), // Abmaj7 (bVIΔ7)
+          ChordSpec.dominant7(
+            7,
+            id: 'cm_4',
+            alterations: const <ChordAlteration>{ChordAlteration.flat9},
+          ), // G7(b9) (V7b9)
         ];
       case 'ii-V-I + Sec Dom':
       default:
