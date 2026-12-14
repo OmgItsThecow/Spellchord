@@ -95,11 +95,7 @@ class ChordSynthesizer {
         beats: beats,
         totalSamples: samples.length,
       );
-      final double clampedDrumVol = drumVolume.clamp(0.0, 1.0);
-      for (int i = 0; i < samples.length; i++) {
-        samples[i] = _tanh(samples[i] * 0.85 + drums[i] * clampedDrumVol * 0.65);
-      }
-      _normalizeAndFadeTail(samples, 660);
+      _mixDrumsCleanly(samples, drums, drumVolume, tailFadeSamples: 660);
     }
 
     return encodeWavPcm16(samples, sampleRate);
@@ -205,12 +201,12 @@ class ChordSynthesizer {
         beats: totalBeats,
         totalSamples: totalSamples,
       );
-      final double clampedDrumVol = drumVolume.clamp(0.0, 1.0);
-      for (int i = 0; i < totalSamples; i++) {
-        wetMix[i] =
-            _tanh(wetMix[i] * 0.85 + drums[i] * clampedDrumVol * 0.65);
-      }
-      _normalizeAndFadeTail(wetMix, loop ? 220 : 660);
+      _mixDrumsCleanly(
+        wetMix,
+        drums,
+        drumVolume,
+        tailFadeSamples: loop ? 220 : 660,
+      );
     }
 
     return encodeWavPcm16(wetMix, sampleRate);
@@ -898,6 +894,37 @@ class ChordSynthesizer {
         v *= fade;
       }
       samples[i] = v.clamp(-1.0, 1.0);
+    }
+  }
+
+  /// Mixes [drums] cleanly underneath [mix] without distorting the chords or
+  /// letting drum transients pull down the chord volume. Samples within
+  /// `[-0.86, 0.86]` stay 100% linear; only peaks above `0.86` are softly
+  /// limited.
+  static void _mixDrumsCleanly(
+    Float64List mix,
+    Float64List drums,
+    double drumVolume, {
+    required int tailFadeSamples,
+  }) {
+    final double clampedVol = drumVolume.clamp(0.0, 1.0);
+    final int len = math.min(mix.length, drums.length);
+    final int fadeStart = math.max(0, mix.length - tailFadeSamples);
+    const double threshold = 0.86;
+    const double headroom = 1.0 - threshold;
+
+    for (int i = 0; i < len; i++) {
+      double sample = mix[i] * 0.88 + drums[i] * clampedVol * 0.46;
+      final double absSample = sample.abs();
+      if (absSample > threshold) {
+        final double excess = absSample - threshold;
+        final double limited = threshold + headroom * _tanh(excess / headroom);
+        sample = sample < 0.0 ? -limited : limited;
+      }
+      if (i >= fadeStart && tailFadeSamples > 0) {
+        sample *= (mix.length - i) / tailFadeSamples;
+      }
+      mix[i] = sample.clamp(-1.0, 1.0);
     }
   }
 

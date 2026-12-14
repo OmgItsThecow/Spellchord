@@ -354,14 +354,31 @@ class CowdrumsEngine {
       }
     }
 
-    // Soft-clip master drum bus just like CowDrums.
+    // Transparent soft-knee headroom limiter so simultaneous drum hits never clip.
     for (int i = 0; i < totalSamples; i++) {
       final double x = mix[i];
-      if (x.abs() > 0.0001) {
-        mix[i] = _tanh(x * 1.05);
+      if (x.abs() > 0.82) {
+        mix[i] = _softLimit(x, threshold: 0.82);
       }
     }
     return mix;
+  }
+
+  static double _targetPeakForVoice(CowdrumsVoice voice) {
+    return switch (voice) {
+      CowdrumsVoice.kick => 0.85,
+      CowdrumsVoice.snare => 0.72,
+      CowdrumsVoice.clap => 0.64,
+      CowdrumsVoice.lowTom => 0.62,
+      CowdrumsVoice.midTom => 0.60,
+      CowdrumsVoice.highTom => 0.58,
+      CowdrumsVoice.rim => 0.46,
+      CowdrumsVoice.perc => 0.40,
+      CowdrumsVoice.crash => 0.34,
+      CowdrumsVoice.ride => 0.32,
+      CowdrumsVoice.ohh => 0.28,
+      CowdrumsVoice.chh => 0.20,
+    };
   }
 
   static Map<CowdrumsVoice, Float64List> _renderKit(CowdrumsKit kit) {
@@ -397,146 +414,142 @@ class CowdrumsEngine {
         CowdrumsVoice.ride => _synthCymbal(kit, ride: true),
         CowdrumsVoice.perc => _synthPerc(kit),
       };
+      final double targetPeak = _targetPeakForVoice(voice);
       map[voice] = kit == CowdrumsKit.lofi
-          ? _applyLoFiFlavor(raw)
-          : _normalizePeak(raw, 0.92);
+          ? _applyLoFiFlavor(raw, targetPeak: targetPeak)
+          : _normalizePeak(raw, targetPeak);
     }
     return map;
   }
 
   static Float64List _synthKick(CowdrumsKit kit) {
     final double dur = switch (kit) {
-      CowdrumsKit.tr808 => 0.72,
-      CowdrumsKit.electronic => 0.48,
-      CowdrumsKit.brush => 0.24,
-      _ => 0.38,
+      CowdrumsKit.tr808 => 0.62,
+      CowdrumsKit.electronic => 0.42,
+      CowdrumsKit.brush => 0.22,
+      _ => 0.34,
     };
     final int n = (sampleRate * dur).round();
     final Float64List out = Float64List(n);
-    final math.Random rng = math.Random(1001 + kit.index);
 
     final double startFreq = switch (kit) {
-      CowdrumsKit.tr808 => 145.0,
-      CowdrumsKit.brush => 150.0,
-      CowdrumsKit.electronic => 210.0,
-      CowdrumsKit.latin => 160.0,
-      CowdrumsKit.lofi => 155.0,
-      _ => 185.0,
+      CowdrumsKit.tr808 => 125.0,
+      CowdrumsKit.brush => 130.0,
+      CowdrumsKit.electronic => 165.0,
+      CowdrumsKit.latin => 145.0,
+      CowdrumsKit.lofi => 130.0,
+      _ => 150.0,
     };
     final double endFreq = switch (kit) {
-      CowdrumsKit.tr808 => 41.0,
-      CowdrumsKit.brush => 64.0,
-      CowdrumsKit.electronic => 44.0,
+      CowdrumsKit.tr808 => 42.0,
+      CowdrumsKit.brush => 62.0,
+      CowdrumsKit.electronic => 46.0,
       CowdrumsKit.latin => 58.0,
       CowdrumsKit.lofi => 50.0,
       _ => 52.0,
     };
-    final double pitchDecay = kit == CowdrumsKit.tr808 ? 24.0 : 38.0;
+    final double pitchDecay = kit == CowdrumsKit.tr808 ? 26.0 : 40.0;
     final double ampDecay = switch (kit) {
-      CowdrumsKit.tr808 => 4.2,
-      CowdrumsKit.brush => 14.0,
-      CowdrumsKit.electronic => 6.8,
-      _ => 9.5,
+      CowdrumsKit.tr808 => 4.8,
+      CowdrumsKit.brush => 14.5,
+      CowdrumsKit.electronic => 7.2,
+      _ => 10.5,
     };
     final double clickAmount = switch (kit) {
-      CowdrumsKit.acoustic => 0.30,
-      CowdrumsKit.tr808 => 0.14,
-      CowdrumsKit.brush => 0.18,
-      _ => 0.28,
-    };
-    final double drive = switch (kit) {
-      CowdrumsKit.tr808 => 1.8,
-      CowdrumsKit.electronic => 2.0,
-      _ => 1.5,
+      CowdrumsKit.acoustic => 0.14,
+      CowdrumsKit.tr808 => 0.08,
+      CowdrumsKit.brush => 0.08,
+      _ => 0.12,
     };
 
     double phase = 0.0;
     for (int i = 0; i < n; i++) {
       final double t = i / sampleRate;
-      final double freq = endFreq + (startFreq - endFreq) * math.exp(-t * pitchDecay);
+      final double freq =
+          endFreq + (startFreq - endFreq) * math.exp(-t * pitchDecay);
       phase += 2.0 * math.pi * freq / sampleRate;
-      final double body = math.sin(phase);
+      final double attack = t < 0.002 ? t / 0.002 : 1.0;
+      final double body = math.sin(phase) * attack;
       final double env = math.exp(-t * ampDecay);
-      final double clickEnv = math.exp(-t * 320.0);
-      final double click = (math.sin(2.0 * math.pi * 1400.0 * t) * 0.6 +
-              (rng.nextDouble() * 2.0 - 1.0) * 0.4) *
-          clickEnv *
+      final double click = math.sin(2.0 * math.pi * 680.0 * t) *
+          math.exp(-t * 280.0) *
           clickAmount;
-      out[i] = _tanh((body * env + click) * drive);
+      out[i] = _softLimit(body * env + click, threshold: 0.85);
     }
     return out;
   }
 
   static Float64List _synthSnare(CowdrumsKit kit) {
-    final double dur = kit == CowdrumsKit.brush ? 0.32 : 0.28;
+    final double dur = kit == CowdrumsKit.brush ? 0.30 : 0.24;
     final int n = (sampleRate * dur).round();
     final Float64List out = Float64List(n);
     final math.Random rng = math.Random(2002 + kit.index);
 
     final double toneFreq = switch (kit) {
-      CowdrumsKit.tr808 => 180.0,
-      CowdrumsKit.brush => 230.0,
-      CowdrumsKit.lofi => 175.0,
-      _ => 190.0,
+      CowdrumsKit.tr808 => 182.0,
+      CowdrumsKit.brush => 210.0,
+      CowdrumsKit.lofi => 172.0,
+      _ => 188.0,
     };
     final double noiseDecay = switch (kit) {
-      CowdrumsKit.tr808 => 16.0,
-      CowdrumsKit.brush => 9.0,
-      _ => 14.5,
+      CowdrumsKit.tr808 => 17.0,
+      CowdrumsKit.brush => 10.0,
+      _ => 15.5,
     };
-    final double toneMix = kit == CowdrumsKit.brush ? 0.22 : 0.55;
-    final double noiseMix = kit == CowdrumsKit.brush ? 0.85 : 0.72;
+    final double toneMix = kit == CowdrumsKit.brush ? 0.18 : 0.42;
+    final double noiseMix = kit == CowdrumsKit.brush ? 0.78 : 0.62;
 
     double hpPrev = 0.0;
     double hpOut = 0.0;
+    double lpOut = 0.0;
     double phase = 0.0;
     for (int i = 0; i < n; i++) {
       final double t = i / sampleRate;
-      final double f = toneFreq + 90.0 * math.exp(-t * 60.0);
+      final double f = toneFreq + 75.0 * math.exp(-t * 65.0);
       phase += 2.0 * math.pi * f / sampleRate;
       final double tone =
-          (math.sin(phase) + 0.35 * math.sin(phase * 1.62)) * math.exp(-t * 24.0);
+          (math.sin(phase) + 0.25 * math.sin(phase * 1.58)) * math.exp(-t * 26.0);
 
       final double white = rng.nextDouble() * 2.0 - 1.0;
-      hpOut = 0.82 * (hpOut + white - hpPrev);
+      hpOut = 0.72 * (hpOut + white - hpPrev);
       hpPrev = white;
+      lpOut += 0.48 * (hpOut - lpOut);
 
       final double nEnv = kit == CowdrumsKit.brush
           ? (1.0 - math.exp(-t * 140.0)) * math.exp(-t * noiseDecay)
           : math.exp(-t * noiseDecay);
-      final double snap =
-          math.exp(-t * 180.0) * (rng.nextDouble() * 2.0 - 1.0) * 0.35;
-      out[i] = _tanh((tone * toneMix + hpOut * nEnv * noiseMix + snap) * 1.45);
+      final double snap = math.exp(-t * 190.0) * lpOut * 0.22;
+      out[i] = _softLimit(
+        tone * toneMix + lpOut * nEnv * noiseMix + snap,
+        threshold: 0.85,
+      );
     }
     return out;
   }
 
   static Float64List _synthRim(CowdrumsKit kit) {
-    const double dur = 0.09;
+    const double dur = 0.075;
     final int n = (sampleRate * dur).round();
     final Float64List out = Float64List(n);
-    final math.Random rng = math.Random(3003 + kit.index);
     final double f1 = switch (kit) {
-      CowdrumsKit.tr808 => 1680.0,
-      CowdrumsKit.latin => 1850.0,
-      _ => 1420.0,
+      CowdrumsKit.tr808 => 1480.0,
+      CowdrumsKit.latin => 1620.0,
+      _ => 1260.0,
     };
-    final double f2 = f1 * 0.36;
+    final double f2 = f1 * 0.38;
     for (int i = 0; i < n; i++) {
       final double t = i / sampleRate;
-      final double env = math.exp(-t * 82.0);
+      final double env = math.exp(-t * 92.0);
       final double body =
-          math.sin(2.0 * math.pi * f1 * t) * 0.65 +
-          math.sin(2.0 * math.pi * f2 * t) * 0.55;
-      final double click =
-          (rng.nextDouble() * 2.0 - 1.0) * math.exp(-t * 260.0) * 0.45;
-      out[i] = _tanh((body * env + click) * 1.6);
+          math.sin(2.0 * math.pi * f1 * t) * 0.55 +
+          math.sin(2.0 * math.pi * f2 * t) * 0.45;
+      out[i] = body * env;
     }
     return out;
   }
 
   static Float64List _synthClap(CowdrumsKit kit) {
-    const double dur = 0.26;
+    const double dur = 0.24;
     final int n = (sampleRate * dur).round();
     final Float64List out = Float64List(n);
     final math.Random rng = math.Random(4004 + kit.index);
@@ -549,48 +562,41 @@ class CowdrumsEngine {
       final double white = rng.nextDouble() * 2.0 - 1.0;
       hp = 0.78 * (hp + white - prev);
       prev = white;
-      lp += 0.32 * (hp - lp);
+      lp += 0.34 * (hp - lp);
 
       double env = 0.0;
       for (final double b in bursts) {
         if (t >= b) {
-          env += math.exp(-(t - b) * 115.0) * 0.65;
+          env += math.exp(-(t - b) * 125.0) * 0.52;
         }
       }
       if (t >= 0.032) {
         env += math.exp(
-              -(t - 0.032) * (kit == CowdrumsKit.tr808 ? 15.0 : 19.0),
+              -(t - 0.032) * (kit == CowdrumsKit.tr808 ? 16.0 : 20.0),
             ) *
-            0.55;
+            0.48;
       }
-      out[i] = _tanh(lp * env * 2.2);
+      out[i] = _softLimit(lp * env * 1.35, threshold: 0.85);
     }
     return out;
   }
 
   static Float64List _synthHiHat(CowdrumsKit kit, {required bool open}) {
     final double dur = open
-        ? (kit == CowdrumsKit.tr808 ? 0.52 : 0.42)
-        : (kit == CowdrumsKit.tr808 ? 0.065 : 0.075);
+        ? (kit == CowdrumsKit.tr808 ? 0.44 : 0.36)
+        : (kit == CowdrumsKit.tr808 ? 0.055 : 0.065);
     final int n = (sampleRate * dur).round();
     final Float64List out = Float64List(n);
     final math.Random rng = math.Random((open ? 5100 : 5000) + kit.index);
 
-    const List<double> ratios = <double>[
-      205.3,
-      304.4,
-      369.6,
-      522.7,
-      540.0,
-      800.0,
-    ];
+    const List<double> partials = <double>[5120.0, 6840.0, 8450.0, 9910.0];
     final double decay = open
-        ? (kit == CowdrumsKit.tr808 ? 7.5 : 9.0)
-        : (kit == CowdrumsKit.tr808 ? 58.0 : 52.0);
+        ? (kit == CowdrumsKit.tr808 ? 8.5 : 10.5)
+        : (kit == CowdrumsKit.tr808 ? 64.0 : 58.0);
     final double metallicWeight =
         (kit == CowdrumsKit.tr808 || kit == CowdrumsKit.electronic)
-            ? 0.65
-            : 0.38;
+            ? 0.24
+            : 0.10;
 
     double hp1 = 0.0;
     double prev1 = 0.0;
@@ -599,95 +605,94 @@ class CowdrumsEngine {
     for (int i = 0; i < n; i++) {
       final double t = i / sampleRate;
       double metal = 0.0;
-      for (final double f in ratios) {
-        metal += math.sin(2.0 * math.pi * f * t) >= 0.0 ? 1.0 : -1.0;
+      for (final double f in partials) {
+        metal += math.sin(2.0 * math.pi * f * t);
       }
-      metal /= ratios.length;
+      metal /= partials.length;
       final double noise = rng.nextDouble() * 2.0 - 1.0;
-      final double raw = metal * metallicWeight + noise * (1.0 - metallicWeight);
 
-      hp1 = 0.90 * (hp1 + raw - prev1);
-      prev1 = raw;
-      hp2 = 0.88 * (hp2 + hp1 - prev2);
+      hp1 = 0.62 * (hp1 + noise - prev1);
+      prev1 = noise;
+      hp2 = 0.58 * (hp2 + hp1 - prev2);
       prev2 = hp1;
 
-      out[i] = _tanh(hp2 * math.exp(-t * decay) * 1.8);
+      final double raw = hp2 * (1.0 - metallicWeight) + metal * metallicWeight;
+      final double attack = t < 0.0015 ? t / 0.0015 : 1.0;
+      out[i] = raw * attack * math.exp(-t * decay);
     }
     return out;
   }
 
   static Float64List _synthTom(CowdrumsKit kit, double baseFreq) {
-    final double dur = kit == CowdrumsKit.latin ? 0.24 : 0.34;
+    final double dur = kit == CowdrumsKit.latin ? 0.22 : 0.30;
     final int n = (sampleRate * dur).round();
     final Float64List out = Float64List(n);
     final math.Random rng =
         math.Random(6000 + baseFreq.toInt() + kit.index);
 
-    final double pitchDrop = kit == CowdrumsKit.latin ? 1.45 : 1.85;
-    final double ampDecay = kit == CowdrumsKit.latin ? 13.5 : 9.2;
+    final double pitchDrop = kit == CowdrumsKit.latin ? 1.40 : 1.75;
+    final double ampDecay = kit == CowdrumsKit.latin ? 14.0 : 10.0;
     double phase = 0.0;
     for (int i = 0; i < n; i++) {
       final double t = i / sampleRate;
       final double freq =
-          baseFreq + baseFreq * (pitchDrop - 1.0) * math.exp(-t * 28.0);
+          baseFreq + baseFreq * (pitchDrop - 1.0) * math.exp(-t * 30.0);
       phase += 2.0 * math.pi * freq / sampleRate;
-      final double body = math.sin(phase) + 0.22 * math.sin(phase * 2.01);
+      final double body = math.sin(phase) + 0.16 * math.sin(phase * 2.01);
       final double slap =
-          (rng.nextDouble() * 2.0 - 1.0) * math.exp(-t * 160.0) * 0.22;
+          (rng.nextDouble() * 2.0 - 1.0) * math.exp(-t * 170.0) * 0.14;
       final double env = math.exp(-t * ampDecay);
-      out[i] = _tanh((body * env + slap) * 1.4);
+      out[i] = body * env + slap;
     }
     return out;
   }
 
   static Float64List _synthCymbal(CowdrumsKit kit, {required bool ride}) {
-    final double dur = ride ? 0.75 : 1.15;
+    final double dur = ride ? 0.65 : 0.95;
     final int n = (sampleRate * dur).round();
     final Float64List out = Float64List(n);
     final math.Random rng = math.Random((ride ? 7100 : 7000) + kit.index);
 
     final List<double> freqs = ride
-        ? const <double>[312.0, 487.0, 651.0, 912.0, 1340.0, 2240.0]
-        : const <double>[240.0, 355.0, 498.0, 712.0, 1085.0, 1620.0];
-    final double decay = ride ? 4.8 : 3.1;
+        ? const <double>[2850.0, 4120.0, 5680.0, 7420.0]
+        : const <double>[2420.0, 3580.0, 5140.0, 7180.0];
+    final double decay = ride ? 5.2 : 3.4;
     double hp = 0.0;
     double prev = 0.0;
     for (int i = 0; i < n; i++) {
       final double t = i / sampleRate;
       double metal = 0.0;
       for (final double f in freqs) {
-        metal += math.sin(
-          2.0 * math.pi * f * t + 1.4 * math.sin(2.0 * math.pi * (f * 1.41) * t),
-        );
+        metal += math.sin(2.0 * math.pi * f * t);
       }
       metal /= freqs.length;
       final double noise = rng.nextDouble() * 2.0 - 1.0;
-      final double mix =
-          ride ? (metal * 0.58 + noise * 0.42) : (metal * 0.35 + noise * 0.65);
-      hp = 0.87 * (hp + mix - prev);
-      prev = mix;
+      hp = 0.68 * (hp + noise - prev);
+      prev = noise;
 
+      final double mix =
+          ride ? (metal * 0.30 + hp * 0.70) : (metal * 0.18 + hp * 0.82);
       final double ping = ride
-          ? math.sin(2.0 * math.pi * 2850.0 * t) * math.exp(-t * 36.0) * 0.45
+          ? math.sin(2.0 * math.pi * 2850.0 * t) * math.exp(-t * 38.0) * 0.25
           : 0.0;
       final double attack = 1.0 - math.exp(-t * 240.0);
       final double env = attack * math.exp(-t * decay);
-      out[i] = _tanh((hp * env + ping) * 1.25);
+      out[i] = mix * env + ping;
     }
     return out;
   }
 
   static Float64List _synthPerc(CowdrumsKit kit) {
-    const double dur = 0.22;
+    const double dur = 0.20;
     final int n = (sampleRate * dur).round();
     final Float64List out = Float64List(n);
     switch (kit) {
       case CowdrumsKit.latin:
         for (int i = 0; i < n; i++) {
           final double t = i / sampleRate;
-          final double env = math.exp(-t * 55.0);
-          final double sig = math.sin(2.0 * math.pi * 2520.0 * t) * 0.7 +
-              math.sin(2.0 * math.pi * 3780.0 * t) * 0.3;
+          final double env = math.exp(-t * 58.0);
+          final double sig = math.sin(2.0 * math.pi * 2420.0 * t) * 0.7 +
+              math.sin(2.0 * math.pi * 3630.0 * t) * 0.3;
           out[i] = sig * env;
         }
         break;
@@ -699,44 +704,37 @@ class CowdrumsEngine {
         for (int i = 0; i < n; i++) {
           final double t = i / sampleRate;
           final double white = rng.nextDouble() * 2.0 - 1.0;
-          hp = 0.88 * (hp + white - prev);
+          hp = 0.72 * (hp + white - prev);
           prev = white;
           final double env =
-              (1.0 - math.exp(-t * 120.0)) * math.exp(-t * 24.0);
-          out[i] = hp * env * 1.3;
+              (1.0 - math.exp(-t * 120.0)) * math.exp(-t * 26.0);
+          out[i] = hp * env;
         }
         break;
       default:
-        double lp = 0.0;
         for (int i = 0; i < n; i++) {
           final double t = i / sampleRate;
-          final double s1 =
-              math.sin(2.0 * math.pi * 545.0 * t) >= 0.0 ? 1.0 : -1.0;
-          final double s2 =
-              math.sin(2.0 * math.pi * 815.0 * t) >= 0.0 ? 1.0 : -1.0;
-          final double raw = (s1 + s2) * 0.5;
-          lp += 0.28 * (raw - lp);
-          out[i] = _tanh(lp * math.exp(-t * 17.5) * 1.4);
+          final double sig = math.sin(2.0 * math.pi * 545.0 * t) * 0.65 +
+              math.sin(2.0 * math.pi * 815.0 * t) * 0.35;
+          out[i] = sig * math.exp(-t * 18.5);
         }
         break;
     }
     return out;
   }
 
-  static Float64List _applyLoFiFlavor(Float64List samples) {
+  static Float64List _applyLoFiFlavor(
+    Float64List samples, {
+    required double targetPeak,
+  }) {
     final Float64List out = Float64List(samples.length);
     double lp = 0.0;
-    double hold = 0.0;
-    const double crushSteps = 28.0;
     for (int i = 0; i < samples.length; i++) {
-      if (i.isEven) {
-        hold = samples[i];
-      }
-      final double crushed = (hold * crushSteps + 0.5).floor() / crushSteps;
-      lp += 0.38 * (crushed - lp);
+      // Warm vintage tape low-pass without harsh 5-bit quantization noise.
+      lp += 0.28 * (samples[i] - lp);
       out[i] = lp;
     }
-    return _normalizePeak(out, 0.90);
+    return _normalizePeak(out, targetPeak);
   }
 
   static Float64List _normalizePeak(Float64List samples, double targetPeak) {
@@ -752,6 +750,15 @@ class CowdrumsEngine {
       out[i] = samples[i] * scale;
     }
     return out;
+  }
+
+  static double _softLimit(double x, {double threshold = 0.85}) {
+    final double absX = x.abs();
+    if (absX <= threshold) return x;
+    final double excess = absX - threshold;
+    final double headroom = 1.0 - threshold;
+    final double compressed = threshold + headroom * _tanh(excess / headroom);
+    return x < 0.0 ? -compressed : compressed;
   }
 
   static double _tanh(double x) {
