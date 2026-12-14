@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:io' show Platform;
+import 'dart:isolate';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
@@ -17,6 +18,7 @@ class ChordAudioPlayer {
   AudioPlayer? _player;
   AudioPlayer? _drumPlayer;
   StreamSubscription<void>? _completeSub;
+  Future<void> _playerQueue = Future<void>.value();
   int _playGeneration = 0;
   bool _disposed = false;
 
@@ -26,6 +28,12 @@ class ChordAudioPlayer {
 
   static bool get _isTestEnvironment =>
       !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
+  Future<void> _enqueuePlayerOp(Future<void> Function() op) {
+    final Future<void> next = _playerQueue.then((_) => op()).catchError((_) {});
+    _playerQueue = next;
+    return next;
+  }
 
   Future<void> playChord({
     required List<int> midiNotes,
@@ -90,19 +98,23 @@ class ChordAudioPlayer {
     }
 
     await runZonedGuarded<Future<void>>(
-      () async {
+      () => _enqueuePlayerOp(() async {
+        if (_disposed || gen != _playGeneration) return;
         try {
           await _completeSub?.cancel();
           _completeSub = null;
           await _drumPlayer?.stop();
+          if (_disposed || gen != _playGeneration) return;
           final AudioPlayer player = _player ??= AudioPlayer();
           await player.stop();
+          if (_disposed || gen != _playGeneration) return;
           await player.setReleaseMode(ReleaseMode.stop);
+          if (_disposed || gen != _playGeneration) return;
           await player.play(BytesSource(wavBytes!, mimeType: 'audio/wav'));
         } catch (_) {
           // Ignore platform audio errors if no audio device is available.
         }
-      },
+      }),
       (Object error, StackTrace stack) {
         // Swallow unawaited plugin channel errors from AudioPlayer._create().
       },
@@ -159,24 +171,50 @@ class ChordAudioPlayer {
 
     Uint8List? wavBytes = useCache ? _wavCache.remove(cacheKey) : null;
     if (wavBytes == null) {
-      wavBytes = ChordSynthesizer.synthesizeProgressionWav(
-        chordMidiNotes: chordMidiNotes,
-        chordBeats: chordBeats,
-        instrument: instrument,
-        arpeggio: arpeggio,
-        arpeggioPattern: arpeggioPattern,
-        bpm: safeBpm,
-        drumGroove: drumGroove,
-        drumKit: drumKit,
-        drumVolume: drumVolume,
-        lowMemoryMode: lowMemoryMode,
-        loop: loop,
-      );
+      final Map<int, Float64List>? guitarBank =
+          instrument == SynthInstrument.guitar
+              ? GuitarSampleBank.instance.samples
+              : null;
+      final Uint8List rendered = kIsWeb
+          ? ChordSynthesizer.synthesizeProgressionWav(
+              chordMidiNotes: chordMidiNotes,
+              chordBeats: chordBeats,
+              instrument: instrument,
+              guitarSamples: guitarBank,
+              arpeggio: arpeggio,
+              arpeggioPattern: arpeggioPattern,
+              bpm: safeBpm,
+              drumGroove: drumGroove,
+              drumKit: drumKit,
+              drumVolume: drumVolume,
+              lowMemoryMode: lowMemoryMode,
+              loop: loop,
+            )
+          : await Isolate.run(
+              () => ChordSynthesizer.synthesizeProgressionWav(
+                chordMidiNotes: chordMidiNotes,
+                chordBeats: chordBeats,
+                instrument: instrument,
+                guitarSamples: guitarBank,
+                arpeggio: arpeggio,
+                arpeggioPattern: arpeggioPattern,
+                bpm: safeBpm,
+                drumGroove: drumGroove,
+                drumKit: drumKit,
+                drumVolume: drumVolume,
+                lowMemoryMode: lowMemoryMode,
+                loop: loop,
+              ),
+            );
+      if (_disposed || gen != _playGeneration) {
+        return;
+      }
+      wavBytes = rendered;
       if (useCache) {
         while (_wavCache.length >= maxEntries) {
           _wavCache.remove(_wavCache.keys.first);
         }
-        _wavCache[cacheKey] = wavBytes;
+        _wavCache[cacheKey] = rendered;
       }
     } else {
       _wavCache[cacheKey] = wavBytes;
@@ -187,16 +225,20 @@ class ChordAudioPlayer {
     }
 
     await runZonedGuarded<Future<void>>(
-      () async {
+      () => _enqueuePlayerOp(() async {
+        if (_disposed || gen != _playGeneration) return;
         try {
           await _completeSub?.cancel();
           _completeSub = null;
           await _drumPlayer?.stop();
+          if (_disposed || gen != _playGeneration) return;
           final AudioPlayer player = _player ??= AudioPlayer();
           await player.stop();
+          if (_disposed || gen != _playGeneration) return;
           await player.setReleaseMode(
             loop ? ReleaseMode.loop : ReleaseMode.stop,
           );
+          if (_disposed || gen != _playGeneration) return;
           if (!loop && onComplete != null) {
             _completeSub = player.onPlayerComplete.listen((_) {
               if (!_disposed && gen == _playGeneration) {
@@ -211,7 +253,7 @@ class ChordAudioPlayer {
         } catch (_) {
           // Ignore platform audio errors if no audio device is available.
         }
-      },
+      }),
       (Object error, StackTrace stack) {
         // Swallow unawaited plugin channel errors from AudioPlayer._create().
       },
@@ -285,16 +327,18 @@ class ChordAudioPlayer {
       return;
     }
     _playGeneration++;
-    try {
-      await _completeSub?.cancel();
-      _completeSub = null;
-    } catch (_) {}
-    try {
-      await _player?.stop();
-    } catch (_) {}
-    try {
-      await _drumPlayer?.stop();
-    } catch (_) {}
+    await _enqueuePlayerOp(() async {
+      try {
+        await _completeSub?.cancel();
+        _completeSub = null;
+      } catch (_) {}
+      try {
+        await _player?.stop();
+      } catch (_) {}
+      try {
+        await _drumPlayer?.stop();
+      } catch (_) {}
+    });
   }
 
   void dispose() {

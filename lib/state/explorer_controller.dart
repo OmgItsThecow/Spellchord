@@ -550,7 +550,7 @@ class ExplorerController extends ChangeNotifier {
     final int nextIdx = (kits.indexOf(_cowdrumsKit) + 1) % kits.length;
     _cowdrumsKit = kits[nextIdx];
     if (_isPlayingProgression) {
-      _scheduleProgressionRestart();
+      _scheduleProgressionRestart(debounced: true);
     }
     notifyListeners();
   }
