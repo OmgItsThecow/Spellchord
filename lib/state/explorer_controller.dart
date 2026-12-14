@@ -545,16 +545,6 @@ class ExplorerController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void cycleCowdrumsKit() {
-    const List<CowdrumsKit> kits = CowdrumsKit.values;
-    final int nextIdx = (kits.indexOf(_cowdrumsKit) + 1) % kits.length;
-    _cowdrumsKit = kits[nextIdx];
-    if (_isPlayingProgression) {
-      _scheduleProgressionRestart(debounced: true);
-    }
-    notifyListeners();
-  }
-
   void setDrumVolume(double value) {
     final double clamped = value.clamp(0.0, 1.0);
     if ((_drumVolume - clamped).abs() < 0.005) return;

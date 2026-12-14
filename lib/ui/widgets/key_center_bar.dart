@@ -208,18 +208,6 @@ void showMixAccompanimentSheet(
                         child: Text(controller.cowdrumsGroove.name),
                       ),
                     ),
-                    ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        isEs ? 'Batería' : 'Drum kit',
-                        style: const TextStyle(color: AppDarkTheme.textPrimary),
-                      ),
-                      trailing: OutlinedButton(
-                        onPressed: controller.cycleCowdrumsKit,
-                        child: Text(controller.cowdrumsKit.displayName),
-                      ),
-                    ),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: <Widget>[
