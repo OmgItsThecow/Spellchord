@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
-import 'dart:io' show Platform;
+import 'dart:io' show Directory, File, Platform;
 import 'dart:isolate';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -18,6 +18,7 @@ class ChordAudioPlayer {
   AudioPlayer? _player;
   AudioPlayer? _drumPlayer;
   StreamSubscription<void>? _completeSub;
+  File? _activeProgTempFile;
   Future<void> _playerQueue = Future<void>.value();
   int _playGeneration = 0;
   bool _disposed = false;
@@ -258,9 +259,22 @@ class ChordAudioPlayer {
           _completeSub = null;
           await _drumPlayer?.stop();
           if (_disposed || gen != _playGeneration) return;
-          final AudioPlayer player = _player ??= AudioPlayer();
-          await player.stop();
+
+          // Recreate AudioPlayer for progression playback so Android MediaPlayer
+          // never reuses stale buffer/loop state when switching drum kits.
+          final AudioPlayer? prevPlayer = _player;
+          _player = null;
+          if (prevPlayer != null) {
+            try {
+              await prevPlayer.stop();
+            } catch (_) {}
+            try {
+              await prevPlayer.dispose();
+            } catch (_) {}
+          }
           if (_disposed || gen != _playGeneration) return;
+
+          final AudioPlayer player = _player = AudioPlayer();
           await player.setReleaseMode(
             loop ? ReleaseMode.loop : ReleaseMode.stop,
           );
@@ -272,7 +286,25 @@ class ChordAudioPlayer {
               }
             });
           }
-          await player.play(BytesSource(wavBytes!, mimeType: 'audio/wav'));
+
+          Source source;
+          if (kIsWeb) {
+            source = BytesSource(wavBytes!, mimeType: 'audio/wav');
+          } else {
+            final File? oldTemp = _activeProgTempFile;
+            final File nextTemp = File(
+              '${Directory.systemTemp.path}${Platform.pathSeparator}spellchord_prog_$gen.wav',
+            );
+            await nextTemp.writeAsBytes(wavBytes!, flush: true);
+            _activeProgTempFile = nextTemp;
+            if (oldTemp != null && oldTemp.path != nextTemp.path) {
+              unawaited(oldTemp.delete().catchError((_) => oldTemp));
+            }
+            if (_disposed || gen != _playGeneration) return;
+            source = DeviceFileSource(nextTemp.path, mimeType: 'audio/wav');
+          }
+
+          await player.play(source);
           if (!_disposed && gen == _playGeneration) {
             onStarted?.call();
           }
@@ -375,6 +407,11 @@ class ChordAudioPlayer {
     _playGeneration++;
     _completeSub?.cancel();
     _completeSub = null;
+    final File? tempFile = _activeProgTempFile;
+    _activeProgTempFile = null;
+    if (tempFile != null) {
+      unawaited(tempFile.delete().catchError((_) => tempFile));
+    }
     _wavCache.clear();
     try {
       _player?.dispose();
