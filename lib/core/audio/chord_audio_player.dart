@@ -171,16 +171,40 @@ class ChordAudioPlayer {
 
     Uint8List? wavBytes = useCache ? _wavCache.remove(cacheKey) : null;
     if (wavBytes == null) {
-      final Map<int, Float64List>? guitarBank =
-          instrument == SynthInstrument.guitar
-              ? GuitarSampleBank.instance.samples
+      final List<List<int>> plainChords = <List<int>>[
+        for (final List<int> c in chordMidiNotes) List<int>.from(c),
+      ];
+      final List<int> plainBeats = List<int>.from(chordBeats);
+      final Map<int, Float64List>? plainGuitarBank =
+          instrument == SynthInstrument.guitar &&
+                  GuitarSampleBank.instance.samples.isNotEmpty
+              ? Map<int, Float64List>.from(GuitarSampleBank.instance.samples)
               : null;
-      final Uint8List rendered = kIsWeb
-          ? ChordSynthesizer.synthesizeProgressionWav(
-              chordMidiNotes: chordMidiNotes,
-              chordBeats: chordBeats,
+
+      Uint8List rendered;
+      if (kIsWeb) {
+        rendered = ChordSynthesizer.synthesizeProgressionWav(
+          chordMidiNotes: plainChords,
+          chordBeats: plainBeats,
+          instrument: instrument,
+          guitarSamples: plainGuitarBank,
+          arpeggio: arpeggio,
+          arpeggioPattern: arpeggioPattern,
+          bpm: safeBpm,
+          drumGroove: drumGroove,
+          drumKit: drumKit,
+          drumVolume: drumVolume,
+          lowMemoryMode: lowMemoryMode,
+          loop: loop,
+        );
+      } else {
+        try {
+          rendered = await Isolate.run(
+            () => ChordSynthesizer.synthesizeProgressionWav(
+              chordMidiNotes: plainChords,
+              chordBeats: plainBeats,
               instrument: instrument,
-              guitarSamples: guitarBank,
+              guitarSamples: plainGuitarBank,
               arpeggio: arpeggio,
               arpeggioPattern: arpeggioPattern,
               bpm: safeBpm,
@@ -189,23 +213,25 @@ class ChordAudioPlayer {
               drumVolume: drumVolume,
               lowMemoryMode: lowMemoryMode,
               loop: loop,
-            )
-          : await Isolate.run(
-              () => ChordSynthesizer.synthesizeProgressionWav(
-                chordMidiNotes: chordMidiNotes,
-                chordBeats: chordBeats,
-                instrument: instrument,
-                guitarSamples: guitarBank,
-                arpeggio: arpeggio,
-                arpeggioPattern: arpeggioPattern,
-                bpm: safeBpm,
-                drumGroove: drumGroove,
-                drumKit: drumKit,
-                drumVolume: drumVolume,
-                lowMemoryMode: lowMemoryMode,
-                loop: loop,
-              ),
-            );
+            ),
+          );
+        } catch (_) {
+          rendered = ChordSynthesizer.synthesizeProgressionWav(
+            chordMidiNotes: plainChords,
+            chordBeats: plainBeats,
+            instrument: instrument,
+            guitarSamples: plainGuitarBank,
+            arpeggio: arpeggio,
+            arpeggioPattern: arpeggioPattern,
+            bpm: safeBpm,
+            drumGroove: drumGroove,
+            drumKit: drumKit,
+            drumVolume: drumVolume,
+            lowMemoryMode: lowMemoryMode,
+            loop: loop,
+          );
+        }
+      }
       if (_disposed || gen != _playGeneration) {
         return;
       }
