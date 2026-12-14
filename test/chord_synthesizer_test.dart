@@ -242,6 +242,7 @@ void main() {
       final String initialGroove = linked.cowdrumsGroove.id;
       linked.cycleCowdrumsGroove();
       expect(linked.cowdrumsGroove.id, isNot(initialGroove));
+      expect(linked.bpm, linked.cowdrumsGroove.recommendedBpm);
 
       final Uint8List wavWithDrums = ChordSynthesizer.synthesizeChordWav(
         midiNotes: const <int>[48, 52, 55, 59],

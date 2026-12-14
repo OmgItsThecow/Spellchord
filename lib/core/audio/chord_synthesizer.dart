@@ -914,7 +914,7 @@ class ChordSynthesizer {
     const double headroom = 1.0 - threshold;
 
     for (int i = 0; i < len; i++) {
-      double sample = mix[i] * 0.88 + drums[i] * clampedVol * 0.46;
+      double sample = mix[i] * 0.86 + drums[i] * clampedVol * 0.72;
       final double absSample = sample.abs();
       if (absSample > threshold) {
         final double excess = absSample - threshold;

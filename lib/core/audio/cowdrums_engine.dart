@@ -37,6 +37,7 @@ class CowdrumsGroove {
     required this.id,
     required this.name,
     required this.recommendedKit,
+    required this.recommendedBpm,
     required this.swing,
     required this.tracks,
   });
@@ -44,6 +45,7 @@ class CowdrumsGroove {
   final String id;
   final String name;
   final CowdrumsKit recommendedKit;
+  final int recommendedBpm;
   final double swing;
   final Map<CowdrumsVoice, String> tracks;
 
@@ -103,6 +105,7 @@ class CowdrumsEngine {
       id: 'dreampop_lush',
       name: 'Lush Dream Pop',
       recommendedKit: CowdrumsKit.room,
+      recommendedBpm: 90,
       swing: 0.0,
       tracks: <CowdrumsVoice, String>{
         CowdrumsVoice.kick: 'X...|..x.|X...|....',
@@ -114,6 +117,7 @@ class CowdrumsEngine {
       id: 'dreampop_cocteau',
       name: 'Cocteau 80s Dream Pop',
       recommendedKit: CowdrumsKit.tr808,
+      recommendedBpm: 105,
       swing: 0.0,
       tracks: <CowdrumsVoice, String>{
         CowdrumsVoice.kick: 'X...|....|X..x|....',
@@ -126,6 +130,7 @@ class CowdrumsEngine {
       id: 'dreampop_slowcore',
       name: 'Ethereal Slowcore',
       recommendedKit: CowdrumsKit.brush,
+      recommendedBpm: 68,
       swing: 0.18,
       tracks: <CowdrumsVoice, String>{
         CowdrumsVoice.kick: 'X...|....|..x.|....',
@@ -137,6 +142,7 @@ class CowdrumsEngine {
       id: 'indiepop_bedroom',
       name: 'Bedroom Indie Pop',
       recommendedKit: CowdrumsKit.room,
+      recommendedBpm: 96,
       swing: 0.14,
       tracks: <CowdrumsVoice, String>{
         CowdrumsVoice.kick: 'X...|..x.|X...|....',
@@ -148,6 +154,7 @@ class CowdrumsEngine {
       id: 'pop_four_on_floor',
       name: 'Modern Pop Pulse',
       recommendedKit: CowdrumsKit.electronic,
+      recommendedBpm: 118,
       swing: 0.0,
       tracks: <CowdrumsVoice, String>{
         CowdrumsVoice.kick: 'X...|X...|X...|X...',
@@ -161,6 +168,7 @@ class CowdrumsEngine {
       id: 'funk_neosoul_swung',
       name: 'Neo-Soul Dilla Swing',
       recommendedKit: CowdrumsKit.lofi,
+      recommendedBpm: 84,
       swing: 0.42,
       tracks: <CowdrumsVoice, String>{
         CowdrumsVoice.kick: 'X...|...x|..X.|....',
@@ -173,6 +181,7 @@ class CowdrumsEngine {
       id: 'hiphop_boombap_90s',
       name: '90s Boom-Bap',
       recommendedKit: CowdrumsKit.lofi,
+      recommendedBpm: 88,
       swing: 0.28,
       tracks: <CowdrumsVoice, String>{
         CowdrumsVoice.kick: 'X...|...x|..X.|.x..',
@@ -184,6 +193,7 @@ class CowdrumsEngine {
       id: 'latin_bossa_nova',
       name: 'Bossa Nova Classic',
       recommendedKit: CowdrumsKit.latin,
+      recommendedBpm: 128,
       swing: 0.0,
       tracks: <CowdrumsVoice, String>{
         CowdrumsVoice.kick: 'X..x|X..x|X..x|X..x',
@@ -195,6 +205,7 @@ class CowdrumsEngine {
       id: 'jazz_bebop_swing',
       name: 'Bebop Ride Swing',
       recommendedKit: CowdrumsKit.brush,
+      recommendedBpm: 136,
       swing: 0.58,
       tracks: <CowdrumsVoice, String>{
         CowdrumsVoice.kick: 'g...|....|g...|....',
@@ -207,6 +218,7 @@ class CowdrumsEngine {
       id: 'rock_classic_8th',
       name: 'Classic 8th Rock',
       recommendedKit: CowdrumsKit.room,
+      recommendedBpm: 112,
       swing: 0.0,
       tracks: <CowdrumsVoice, String>{
         CowdrumsVoice.kick: 'X...|....|X.x.|....',
@@ -366,18 +378,18 @@ class CowdrumsEngine {
 
   static double _targetPeakForVoice(CowdrumsVoice voice) {
     return switch (voice) {
-      CowdrumsVoice.kick => 0.85,
-      CowdrumsVoice.snare => 0.72,
-      CowdrumsVoice.clap => 0.64,
-      CowdrumsVoice.lowTom => 0.62,
-      CowdrumsVoice.midTom => 0.60,
-      CowdrumsVoice.highTom => 0.58,
-      CowdrumsVoice.rim => 0.46,
-      CowdrumsVoice.perc => 0.40,
-      CowdrumsVoice.crash => 0.34,
-      CowdrumsVoice.ride => 0.32,
-      CowdrumsVoice.ohh => 0.28,
-      CowdrumsVoice.chh => 0.20,
+      CowdrumsVoice.kick => 0.92,
+      CowdrumsVoice.snare => 0.82,
+      CowdrumsVoice.clap => 0.72,
+      CowdrumsVoice.lowTom => 0.72,
+      CowdrumsVoice.midTom => 0.68,
+      CowdrumsVoice.highTom => 0.65,
+      CowdrumsVoice.rim => 0.54,
+      CowdrumsVoice.perc => 0.48,
+      CowdrumsVoice.crash => 0.42,
+      CowdrumsVoice.ride => 0.38,
+      CowdrumsVoice.ohh => 0.34,
+      CowdrumsVoice.chh => 0.26,
     };
   }
 
@@ -424,42 +436,42 @@ class CowdrumsEngine {
 
   static Float64List _synthKick(CowdrumsKit kit) {
     final double dur = switch (kit) {
-      CowdrumsKit.tr808 => 0.62,
-      CowdrumsKit.electronic => 0.42,
-      CowdrumsKit.brush => 0.22,
-      _ => 0.34,
+      CowdrumsKit.tr808 => 0.65,
+      CowdrumsKit.electronic => 0.45,
+      CowdrumsKit.brush => 0.25,
+      _ => 0.38,
     };
     final int n = (sampleRate * dur).round();
     final Float64List out = Float64List(n);
 
     final double startFreq = switch (kit) {
-      CowdrumsKit.tr808 => 125.0,
-      CowdrumsKit.brush => 130.0,
-      CowdrumsKit.electronic => 165.0,
-      CowdrumsKit.latin => 145.0,
-      CowdrumsKit.lofi => 130.0,
-      _ => 150.0,
+      CowdrumsKit.tr808 => 140.0,
+      CowdrumsKit.brush => 140.0,
+      CowdrumsKit.electronic => 185.0,
+      CowdrumsKit.latin => 155.0,
+      CowdrumsKit.lofi => 145.0,
+      _ => 170.0,
     };
     final double endFreq = switch (kit) {
-      CowdrumsKit.tr808 => 42.0,
-      CowdrumsKit.brush => 62.0,
-      CowdrumsKit.electronic => 46.0,
-      CowdrumsKit.latin => 58.0,
-      CowdrumsKit.lofi => 50.0,
-      _ => 52.0,
+      CowdrumsKit.tr808 => 46.0,
+      CowdrumsKit.brush => 64.0,
+      CowdrumsKit.electronic => 50.0,
+      CowdrumsKit.latin => 62.0,
+      CowdrumsKit.lofi => 54.0,
+      _ => 56.0,
     };
-    final double pitchDecay = kit == CowdrumsKit.tr808 ? 26.0 : 40.0;
+    final double pitchDecay = kit == CowdrumsKit.tr808 ? 24.0 : 34.0;
     final double ampDecay = switch (kit) {
-      CowdrumsKit.tr808 => 4.8,
-      CowdrumsKit.brush => 14.5,
-      CowdrumsKit.electronic => 7.2,
-      _ => 10.5,
+      CowdrumsKit.tr808 => 4.2,
+      CowdrumsKit.brush => 12.5,
+      CowdrumsKit.electronic => 6.2,
+      _ => 8.2,
     };
     final double clickAmount = switch (kit) {
-      CowdrumsKit.acoustic => 0.14,
-      CowdrumsKit.tr808 => 0.08,
-      CowdrumsKit.brush => 0.08,
-      _ => 0.12,
+      CowdrumsKit.acoustic => 0.20,
+      CowdrumsKit.tr808 => 0.12,
+      CowdrumsKit.brush => 0.10,
+      _ => 0.18,
     };
 
     double phase = 0.0;
@@ -469,35 +481,42 @@ class CowdrumsEngine {
           endFreq + (startFreq - endFreq) * math.exp(-t * pitchDecay);
       phase += 2.0 * math.pi * freq / sampleRate;
       final double attack = t < 0.002 ? t / 0.002 : 1.0;
-      final double body = math.sin(phase) * attack;
+      // Fundamental + warm 2nd/3rd harmonics so the kick has weight on small speakers too.
+      final double body = (math.sin(phase) +
+              0.26 * math.sin(phase * 2.0) * math.exp(-t * 14.0) +
+              0.09 * math.sin(phase * 3.0) * math.exp(-t * 22.0)) *
+          attack;
       final double env = math.exp(-t * ampDecay);
-      final double click = math.sin(2.0 * math.pi * 680.0 * t) *
-          math.exp(-t * 280.0) *
+      final double punch = math.sin(2.0 * math.pi * 105.0 * t) *
+          math.exp(-t * 38.0) *
+          0.22;
+      final double click = math.sin(2.0 * math.pi * 760.0 * t) *
+          math.exp(-t * 260.0) *
           clickAmount;
-      out[i] = _softLimit(body * env + click, threshold: 0.85);
+      out[i] = _tanh((body * env + punch + click) * 1.25);
     }
     return out;
   }
 
   static Float64List _synthSnare(CowdrumsKit kit) {
-    final double dur = kit == CowdrumsKit.brush ? 0.30 : 0.24;
+    final double dur = kit == CowdrumsKit.brush ? 0.30 : 0.26;
     final int n = (sampleRate * dur).round();
     final Float64List out = Float64List(n);
     final math.Random rng = math.Random(2002 + kit.index);
 
     final double toneFreq = switch (kit) {
-      CowdrumsKit.tr808 => 182.0,
+      CowdrumsKit.tr808 => 185.0,
       CowdrumsKit.brush => 210.0,
-      CowdrumsKit.lofi => 172.0,
-      _ => 188.0,
+      CowdrumsKit.lofi => 176.0,
+      _ => 192.0,
     };
     final double noiseDecay = switch (kit) {
-      CowdrumsKit.tr808 => 17.0,
-      CowdrumsKit.brush => 10.0,
-      _ => 15.5,
+      CowdrumsKit.tr808 => 15.0,
+      CowdrumsKit.brush => 9.5,
+      _ => 13.5,
     };
-    final double toneMix = kit == CowdrumsKit.brush ? 0.18 : 0.42;
-    final double noiseMix = kit == CowdrumsKit.brush ? 0.78 : 0.62;
+    final double toneMix = kit == CowdrumsKit.brush ? 0.24 : 0.56;
+    final double noiseMix = kit == CowdrumsKit.brush ? 0.80 : 0.68;
 
     double hpPrev = 0.0;
     double hpOut = 0.0;
@@ -505,24 +524,21 @@ class CowdrumsEngine {
     double phase = 0.0;
     for (int i = 0; i < n; i++) {
       final double t = i / sampleRate;
-      final double f = toneFreq + 75.0 * math.exp(-t * 65.0);
+      final double f = toneFreq + 85.0 * math.exp(-t * 58.0);
       phase += 2.0 * math.pi * f / sampleRate;
       final double tone =
-          (math.sin(phase) + 0.25 * math.sin(phase * 1.58)) * math.exp(-t * 26.0);
+          (math.sin(phase) + 0.32 * math.sin(phase * 1.58)) * math.exp(-t * 20.0);
 
       final double white = rng.nextDouble() * 2.0 - 1.0;
-      hpOut = 0.72 * (hpOut + white - hpPrev);
+      hpOut = 0.80 * (hpOut + white - hpPrev);
       hpPrev = white;
-      lpOut += 0.48 * (hpOut - lpOut);
+      lpOut += 0.62 * (hpOut - lpOut);
 
       final double nEnv = kit == CowdrumsKit.brush
           ? (1.0 - math.exp(-t * 140.0)) * math.exp(-t * noiseDecay)
           : math.exp(-t * noiseDecay);
-      final double snap = math.exp(-t * 190.0) * lpOut * 0.22;
-      out[i] = _softLimit(
-        tone * toneMix + lpOut * nEnv * noiseMix + snap,
-        threshold: 0.85,
-      );
+      final double snap = math.exp(-t * 170.0) * lpOut * 0.28;
+      out[i] = _tanh((tone * toneMix + lpOut * nEnv * noiseMix + snap) * 1.22);
     }
     return out;
   }

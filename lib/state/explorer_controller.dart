@@ -526,6 +526,7 @@ class ExplorerController extends ChangeNotifier {
     final CowdrumsGroove next = all[(idx + 1) % all.length];
     _cowdrumsGroove = next;
     _cowdrumsKit = next.recommendedKit;
+    _bpm = next.recommendedBpm.clamp(50, 160);
     _userCustomizedDrumGroove = true;
     if (_isPlayingProgression) {
       _scheduleProgressionRestart();
@@ -536,6 +537,7 @@ class ExplorerController extends ChangeNotifier {
   void setCowdrumsGroove(CowdrumsGroove groove) {
     _cowdrumsGroove = groove;
     _cowdrumsKit = groove.recommendedKit;
+    _bpm = groove.recommendedBpm.clamp(50, 160);
     _userCustomizedDrumGroove = true;
     if (_isPlayingProgression) {
       _scheduleProgressionRestart();
