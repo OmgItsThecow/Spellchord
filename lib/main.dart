@@ -2,11 +2,14 @@ import 'package:flutter/gestures.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'core/audio/cowdrums_engine.dart';
 import 'state/explorer_controller.dart';
 import 'ui/screens/explorer_workspace.dart';
 import 'ui/theme/dark_theme.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await CowdrumsEngine.loadPresetsFromAsset();
   runApp(const HarmonicExplorerApp());
 }
 

@@ -21,3 +21,4 @@ flutter:
   assets:
     - assets/icon/app_icon.png
     - assets/audio/guitar/
+    - assets/presets.json

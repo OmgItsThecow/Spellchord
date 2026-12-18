@@ -1,5 +1,8 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
+
+import 'package:flutter/services.dart' show rootBundle;
 
 /// Drum kit timbres ported from CowDrums' `BuiltInKitSynthesizer`.
 enum CowdrumsKit {
@@ -142,12 +145,14 @@ class CowdrumsEngine {
       id: 'indiepop_bedroom',
       name: 'Bedroom Indie Pop',
       recommendedKit: CowdrumsKit.room,
-      recommendedBpm: 96,
-      swing: 0.14,
+      recommendedBpm: 104,
+      swing: 0.18,
       tracks: <CowdrumsVoice, String>{
-        CowdrumsVoice.kick: 'X...|..x.|X...|....',
+        CowdrumsVoice.kick: 'X...|..x.|X..x|....',
         CowdrumsVoice.rim: '....|X...|....|X...',
-        CowdrumsVoice.chh: 'x.x.|x.x.|x.x.|x.x.',
+        CowdrumsVoice.snare: '....|...g|..g.|...g',
+        CowdrumsVoice.chh: 'X.x.|x.x.|X.x.|x...',
+        CowdrumsVoice.ohh: '....|....|....|..x.',
       },
     ),
     CowdrumsGroove(
@@ -228,11 +233,100 @@ class CowdrumsEngine {
     ),
   ];
 
+  static List<CowdrumsGroove> _loadedGrooves = grooves;
+  static bool _presetsLoaded = false;
+
+  static const Map<String, CowdrumsVoice> _voiceByJsonKey =
+      <String, CowdrumsVoice>{
+    'KICK': CowdrumsVoice.kick,
+    'SNARE': CowdrumsVoice.snare,
+    'RIM': CowdrumsVoice.rim,
+    'CLAP': CowdrumsVoice.clap,
+    'CHH': CowdrumsVoice.chh,
+    'OHH': CowdrumsVoice.ohh,
+    'LOW_TOM': CowdrumsVoice.lowTom,
+    'MID_TOM': CowdrumsVoice.midTom,
+    'HIGH_TOM': CowdrumsVoice.highTom,
+    'CRASH': CowdrumsVoice.crash,
+    'RIDE': CowdrumsVoice.ride,
+    'PERC': CowdrumsVoice.perc,
+  };
+
+  static String _stepsToAscii(List<dynamic> steps) {
+    final StringBuffer sb = StringBuffer();
+    for (int i = 0; i < steps.length; i++) {
+      if (i > 0 && i % 4 == 0) sb.write('|');
+      final int v = (steps[i] as num?)?.toInt() ?? 0;
+      if (v >= 3) {
+        sb.write('X');
+      } else if (v == 2) {
+        sb.write('x');
+      } else if (v == 1) {
+        sb.write('g');
+      } else {
+        sb.write('.');
+      }
+    }
+    return sb.toString();
+  }
+
+  /// Loads CowDrums' bundled `assets/presets.json` once at startup and overlays
+  /// any matching groove IDs so CowDrums remains the single source of truth.
+  static Future<void> loadPresetsFromAsset([
+    String assetPath = 'assets/presets.json',
+  ]) async {
+    if (_presetsLoaded) return;
+    try {
+      final String raw = await rootBundle.loadString(assetPath);
+      final List<dynamic> list = jsonDecode(raw) as List<dynamic>;
+      final Map<String, Map<String, dynamic>> byId =
+          <String, Map<String, dynamic>>{};
+      for (final dynamic item in list) {
+        if (item is Map<String, dynamic>) {
+          final String? id = item['id'] as String?;
+          if (id != null && id.isNotEmpty) {
+            byId[id] = item;
+          }
+        }
+      }
+      _loadedGrooves = grooves.map((CowdrumsGroove fallback) {
+        final Map<String, dynamic>? json = byId[fallback.id];
+        if (json == null) return fallback;
+        final Map<String, dynamic>? mainA =
+            json['mainA'] as Map<String, dynamic>?;
+        final Map<String, dynamic>? rows =
+            mainA?['rows'] as Map<String, dynamic>?;
+        if (rows == null || rows.isEmpty) return fallback;
+        final Map<CowdrumsVoice, String> parsedTracks =
+            <CowdrumsVoice, String>{};
+        rows.forEach((String key, dynamic val) {
+          final CowdrumsVoice? voice = _voiceByJsonKey[key];
+          if (voice != null && val is List<dynamic>) {
+            parsedTracks[voice] = _stepsToAscii(val);
+          }
+        });
+        if (parsedTracks.isEmpty) return fallback;
+        return CowdrumsGroove(
+          id: fallback.id,
+          name: (json['name'] as String?) ?? fallback.name,
+          recommendedKit: fallback.recommendedKit,
+          recommendedBpm:
+              (json['bpm'] as num?)?.round() ?? fallback.recommendedBpm,
+          swing: (json['swing'] as num?)?.toDouble() ?? fallback.swing,
+          tracks: parsedTracks,
+        );
+      }).toList(growable: false);
+      _presetsLoaded = true;
+    } catch (_) {
+      // Keep built-in fallback grooves if the asset cannot be loaded.
+    }
+  }
+
   static CowdrumsGroove grooveById(String id) {
-    for (final CowdrumsGroove g in grooves) {
+    for (final CowdrumsGroove g in _loadedGrooves) {
       if (g.id == id) return g;
     }
-    return grooves.first;
+    return _loadedGrooves.first;
   }
 
   /// Picks a stylistically fitting CowDrums groove for a Spellchord preset.
