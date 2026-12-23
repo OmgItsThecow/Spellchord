@@ -1,7 +1,7 @@
 ; Inno Setup Script for Spellchord (Windows x64)
 ; Build with: iscc windows\installer\spellchord.iss
 
-#define MyAppName "Spellchord"
+#define MyAppName "CowChord"
 #ifndef MyAppVersion
   #define MyAppVersion "1.0.0"
 #endif

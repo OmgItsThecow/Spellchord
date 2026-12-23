@@ -1,4 +1,4 @@
-# Spellchord — Harmonic & Modal Explorer
+# CowChord — Harmonic & Modal Explorer
 
 Cross-platform **Chord Progression, Voice Leading & Modal Interchange Explorer** targeting **Windows**, **Linux**, and **Android**, built with Flutter and deterministic MIDI-integer music theory algorithms (`0..127`).
 

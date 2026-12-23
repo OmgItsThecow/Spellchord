@@ -56,7 +56,7 @@ class LanguageSelectorScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
                               Text(
-                                'SPELLCHORD',
+                                'COWCHORD',
                                 style: TextStyle(
                                   color: AppDarkTheme.textPrimary,
                                   fontSize: 19,

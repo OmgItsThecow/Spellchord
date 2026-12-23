@@ -25,7 +25,7 @@ class AppStrings {
 
   bool get isEs => lang == AppLanguage.es;
 
-  String get appTitle => 'SPELLCHORD';
+  String get appTitle => 'COWCHORD';
 
   String get appSubtitle => isEs
       ? 'Explorador Armónico y Modal'

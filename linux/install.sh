@@ -29,7 +29,7 @@ ln -sf "$INSTALL_DIR/harmonic_explorer" "$BIN_DIR/spellchord"
 
 cat > "$APP_DIR/spellchord.desktop" <<EOF
 [Desktop Entry]
-Name=Spellchord
+Name=CowChord
 Comment=Harmonic & Modal Explorer
 Exec=$INSTALL_DIR/harmonic_explorer
 Icon=spellchord
