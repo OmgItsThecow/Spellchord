@@ -1,3 +1,5 @@
+[English](README.md) | [Español](README.es.md)
+
 # CowChord (Spellchord)
 
 [![Release](https://img.shields.io/github/v/release/OmgItsThecow/Spellchord?style=flat-square)](https://github.com/OmgItsThecow/Spellchord/releases/latest)
