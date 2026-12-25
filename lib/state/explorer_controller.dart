@@ -20,7 +20,6 @@ import '../core/models/interval_profile.dart';
 import '../core/models/midi_pitch.dart';
 import '../core/models/scale_mode.dart';
 import '../core/storage/preset_storage.dart';
-import '../services/cowdrums_detector.dart';
 
 enum VisualizerMode {
   piano,
@@ -50,7 +49,6 @@ class ExplorerController extends ChangeNotifier {
     if (loadPersistedPresets) {
       _initUserPresets();
     }
-    _initCowdrumsDetection();
     _initLowMemoryDetection();
   }
 
@@ -224,7 +222,6 @@ class ExplorerController extends ChangeNotifier {
   ArpeggioPattern _arpeggioPattern = ArpeggioPattern.up;
   bool _leftHandedFretboard = false;
   bool _showRomanNumerals = true;
-  bool _isCowdrumsInstalled = false;
   bool _drumsEnabled = false;
   CowdrumsGroove _cowdrumsGroove = CowdrumsEngine.grooves.first;
   CowdrumsKit _cowdrumsKit = CowdrumsEngine.grooves.first.recommendedKit;
@@ -455,7 +452,6 @@ class ExplorerController extends ChangeNotifier {
   ArpeggioPattern get arpeggioPattern => _arpeggioPattern;
   bool get leftHandedFretboard => _leftHandedFretboard;
   bool get showRomanNumerals => _showRomanNumerals;
-  bool get isCowdrumsInstalled => _isCowdrumsInstalled;
   bool get drumsEnabled => _drumsEnabled;
   CowdrumsGroove get cowdrumsGroove => _cowdrumsGroove;
   CowdrumsKit get cowdrumsKit => _cowdrumsKit;
@@ -479,21 +475,6 @@ class ExplorerController extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<void> _initCowdrumsDetection() async {
-    final bool installed = await CowdrumsDetector.isInstalled();
-    if (installed != _isCowdrumsInstalled) {
-      _isCowdrumsInstalled = installed;
-      notifyListeners();
-    }
-  }
-
-  Future<bool> recheckCowdrumsInstalled() async {
-    final bool installed = await CowdrumsDetector.isInstalled();
-    _isCowdrumsInstalled = installed;
-    notifyListeners();
-    return installed;
-  }
-
   void _scheduleProgressionRestart({bool debounced = false}) {
     if (!_isPlayingProgression) return;
     _progressionRestartDebounceTimer?.cancel();
@@ -512,7 +493,6 @@ class ExplorerController extends ChangeNotifier {
   }
 
   void toggleDrumsEnabled() {
-    if (!_isCowdrumsInstalled) return;
     _drumsEnabled = !_drumsEnabled;
     if (_isPlayingProgression) {
       _scheduleProgressionRestart();
@@ -673,8 +653,7 @@ class ExplorerController extends ChangeNotifier {
         arpeggio: _arpeggioMode,
         arpeggioPattern: _arpeggioPattern,
         bpm: _bpm,
-        drumGroove:
-            (_isCowdrumsInstalled && _drumsEnabled) ? _cowdrumsGroove : null,
+        drumGroove: _drumsEnabled ? _cowdrumsGroove : null,
         drumKit: _cowdrumsKit,
         drumVolume: _drumVolume,
         lowMemoryMode: _lowMemoryMode,

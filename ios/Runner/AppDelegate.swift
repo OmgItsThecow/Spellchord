@@ -44,8 +44,7 @@ import UIKit
             result(false)
             return
           }
-          let normalizedScheme = scheme == "com.cowdrums" ? "cowdrums" : scheme
-          guard let url = URL(string: "\(normalizedScheme)://") else {
+          guard let url = URL(string: "\(scheme)://") else {
             result(false)
             return
           }

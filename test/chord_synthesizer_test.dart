@@ -6,7 +6,6 @@ import 'package:harmonic_explorer/core/audio/chord_synthesizer.dart';
 import 'package:harmonic_explorer/core/audio/cowdrums_engine.dart';
 import 'package:harmonic_explorer/core/audio/guitar_sample_bank.dart';
 import 'package:harmonic_explorer/core/audio/midi_exporter.dart';
-import 'package:harmonic_explorer/services/cowdrums_detector.dart';
 import 'package:harmonic_explorer/state/explorer_controller.dart';
 
 void main() {
@@ -214,28 +213,14 @@ void main() {
       expect(controller.soundEnabled, isTrue);
     });
 
-    test('CowDrums integration unlocks when installed and mixes groove WAV', () async {
-      CowdrumsDetector.debugOverrideInstalled = false;
-      final ExplorerController unlinked = ExplorerController(
-        loadPersistedPresets: false,
-        enableAudio: false,
-      );
-      addTearDown(unlinked.dispose);
-      await unlinked.recheckCowdrumsInstalled();
-      expect(unlinked.isCowdrumsInstalled, isFalse);
-      unlinked.toggleDrumsEnabled();
-      expect(unlinked.drumsEnabled, isFalse);
-
-      CowdrumsDetector.debugOverrideInstalled = true;
-      addTearDown(() => CowdrumsDetector.debugOverrideInstalled = null);
+    test('native drums are always available and mix groove WAV', () async {
       final ExplorerController linked = ExplorerController(
         loadPersistedPresets: false,
         enableAudio: false,
       );
       addTearDown(linked.dispose);
-      await linked.recheckCowdrumsInstalled();
-      expect(linked.isCowdrumsInstalled, isTrue);
 
+      expect(linked.drumsEnabled, isFalse);
       linked.toggleDrumsEnabled();
       expect(linked.drumsEnabled, isTrue);
 
