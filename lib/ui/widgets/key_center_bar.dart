@@ -537,8 +537,8 @@ class KeyCenterBar extends StatelessWidget {
                       contentPadding: EdgeInsets.zero,
                       title: Text(
                         isEs
-                            ? 'Inspector de teoría (SATB y semitonos)'
-                            : 'Theory Inspector (SATB & semitones)',
+                            ? 'Inspector de teoría (movimiento de notas)'
+                            : 'Theory Inspector (note movement)',
                         style: const TextStyle(color: AppDarkTheme.textPrimary),
                       ),
                       value: controller.showTheoryInspector,

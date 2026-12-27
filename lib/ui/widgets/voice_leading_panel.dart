@@ -235,7 +235,7 @@ class VoiceLeadingPanel extends StatelessWidget {
                                     Text(
                                       prevVoicing == null
                                           ? 'Cost ${cand.voiceLeadingCost.toStringAsFixed(1)}'
-                                          : 'Δ ${cand.totalSemitoneDistance} st · ${cand.commonToneCount} ${strings.isEs ? "igual" : "common"}',
+                                          : '${cand.totalSemitoneDistance} ${strings.isEs ? "semitonos" : "semitones"} · ${cand.commonToneCount} ${strings.isEs ? "igual" : "shared"}',
                                       style: const TextStyle(
                                         color: AppDarkTheme.textSecondary,
                                         fontSize: 11.0,
@@ -312,7 +312,7 @@ class VoiceLeadingPanel extends StatelessWidget {
                     final String badgeText = motion.fromMidi == null
                         ? (strings.isEs ? 'Base' : 'Anchor')
                         : motion.isCommonTone
-                            ? (strings.isEs ? '0 st · Común' : '0 st · Common')
+                            ? (strings.isEs ? 'Misma nota' : 'Same note')
                             : '${MidiPitch.formatDelta(motion.deltaSemitones)} · ${motion.isStepwise ? (strings.isEs ? "Grado" : "Step") : (strings.isEs ? "Salto" : "Leap")}';
 
                     return Column(

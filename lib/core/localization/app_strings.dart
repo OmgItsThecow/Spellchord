@@ -40,7 +40,7 @@ class AppStrings {
     if (isBasic) {
       return isEs ? 'Suavizar Todo' : 'Smooth All';
     }
-    return isEs ? 'Enlace Óptimo ($cost st)' : 'Optimal VL ($cost st)';
+    return isEs ? 'Suavizar Enlaces' : 'Smooth Voice Leading';
   }
 
   String basicScaleLabel(ScaleMode mode) {
@@ -103,8 +103,8 @@ class AppStrings {
             : 'Bossa Nova Turnaround (Fmaj7–G9–Gm7–C13)';
       case 'ii-V-I + Sec Dom':
         return isEs
-            ? 'Jazz ii-V-I + Dom. Sec. (Dm9–G13–Cmaj9–A7b9)'
-            : 'ii-V-I + Sec Dom (Dm9–G13–Cmaj9–A7b9)';
+            ? 'Jazz ii-V-I + Dominante Secundario (Dm9–G13–Cmaj9–A7b9)'
+            : 'Jazz ii-V-I + Secondary Dominant (Dm9–G13–Cmaj9–A7b9)';
       case 'Modal Interchange':
         return isEs ? 'Intercambio Modal' : 'Modal Interchange';
       case 'Diminished Passing':
@@ -177,8 +177,8 @@ class AppStrings {
           ? 'Ajustar automáticamente todos los acordes a sus inversiones más suaves.'
           : 'Automatically arrange all chords into their smoothest connecting shapes.')
       : (isEs
-          ? 'Quitar inversiones manuales y recalcular la mínima distancia en semitonos en toda la progresión.'
-          : 'Clear manual inversion overrides and recalculate minimum-semitone voice leading across all chords.');
+          ? 'Reacomodar todos los acordes para que las notas se muevan lo mínimo posible entre ellos.'
+          : 'Rearrange all chords so the notes move as little as possible between chord changes.');
 
   // --- Progression Timeline ---
 
@@ -306,7 +306,7 @@ class AppStrings {
   String get addChordTitle => isEs ? 'Añadir Acorde' : 'Add Chord';
   String get editChordTitle => isEs ? 'Editar Acorde' : 'Edit Chord';
   String get rootPcSection =>
-      isEs ? 'CLASE DE ALTURA RAÍZ (0–11)' : 'ROOT PITCH CLASS (0–11)';
+      isEs ? 'NOTA RAÍZ (0–11)' : 'ROOT NOTE (0–11)';
   String get rootBasicSection => isEs ? 'NOTA RAÍZ' : 'ROOT NOTE';
   String get triadSection =>
       isEs ? 'TRÍADA / ESTRUCTURA BASE' : 'TRIAD / BASE STRUCTURE';
@@ -319,7 +319,7 @@ class AppStrings {
   String get semitoneIntervalsPrefix =>
       isEs ? 'Intervalos en semitonos' : 'Semitone Intervals';
   String get pitchClassesPrefix =>
-      isEs ? 'Clases de altura (mód 12)' : 'Pitch Classes (mod 12)';
+      isEs ? 'Números de Nota (0–11)' : 'Note Numbers (0–11)';
 
   String triadName(TriadQuality t) {
     switch (t) {
@@ -345,7 +345,7 @@ class AppStrings {
       case SeventhQuality.major7:
         return 'maj7';
       case SeventhQuality.dominant7:
-        return isEs ? '7 (Dom)' : '7 (Dom)';
+        return isEs ? '7 (Dominante)' : '7 (Dominant)';
       case SeventhQuality.minor7:
         return 'm7';
       case SeventhQuality.halfDiminished7:
@@ -422,7 +422,9 @@ class AppStrings {
     if (isFirst) {
       return isEs ? 'Inicio limpio' : 'Clean start';
     }
-    return isEs ? '$common igual · $dist st' : '$common keep · $dist st';
+    return isEs
+        ? '$common igual · $dist semitonos'
+        : '$common shared · $dist semitones';
   }
 
   // --- Modal Interchange Panel ---
@@ -456,8 +458,8 @@ class AppStrings {
       : 'Filter borrowed chords to those originating in ${m.label} (${m.characteristicNoteDescription}).';
 
   String vlTravelSummary(int dist, int shared) => isEs
-      ? 'Movimiento: $dist st · $shared notas en común'
-      : 'VL travel: $dist st · $shared shared tones';
+      ? 'Movimiento: $dist semitonos · $shared notas en común'
+      : 'Note movement: $dist semitones · $shared shared notes';
 
   String borrowedFromLabel(ScaleMode mode) =>
       isEs ? 'De ${mode.shortLabel}' : 'From ${mode.shortLabel}';
@@ -495,7 +497,7 @@ class AppStrings {
 
   String get guitarTuningLabel => isEs ? 'AFINACIÓN:' : 'TUNING:';
   String get guitarMaskLabel =>
-      isEs ? 'FILTRO DE CUERDAS:' : 'STRING MASK:';
+      isEs ? 'CUERDAS:' : 'STRINGS:';
   String get guitarMaskBasicLabel => isEs ? 'CUERDAS:' : 'STRINGS:';
   String get guitarTuningTip => isEs
       ? 'Elegir una afinación estándar o alternativa para la guitarra.'
@@ -575,8 +577,8 @@ class AppStrings {
   String get scaleToneLegend => isEs ? 'Escala' : 'Scale';
   String get theoryInspectorLabel => isEs ? 'Teoría' : 'Theory';
   String get theoryInspectorTip => isEs
-      ? 'Mostrar u ocultar el inspector avanzado de enlace de voces (SATB y semitonos).'
-      : 'Show or hide the voice-leading & SATB theory inspector.';
+      ? 'Mostrar u ocultar el inspector de teoría y movimiento de notas.'
+      : 'Show or hide the chord movement & theory inspector.';
   String get overarchingScalesHeader =>
       isEs ? 'ESCALAS PARA LA PROGRESIÓN' : 'PROGRESSION SCALES';
   String selectedChordScaleHeader(String chordSymbol) => isEs
@@ -594,7 +596,7 @@ class AppStrings {
 
   // --- Songwriting Loop Additions ---
 
-  String beatsBadge(int beats) => '${beats}b';
+  String beatsBadge(int beats) => '$beats ${isEs ? "tiempos" : "beats"}';
   String get chordDurationTip => isEs
       ? 'Toca para cambiar la duración del acorde (4 → 2 → 1 → 8 tiempos).'
       : 'Tap to cycle chord duration (4 → 2 → 1 → 8 beats).';
@@ -621,12 +623,12 @@ class AppStrings {
   String get ctxFlipToMajor => isEs ? 'Cambiar a Mayor' : 'Flip to Major';
 
   String ctxInsertSecDom(String domSymbol) => isEs
-      ? 'Insertar $domSymbol antes (V7)'
-      : 'Insert $domSymbol before (V7)';
+      ? 'Insertar $domSymbol antes (puente)'
+      : 'Insert $domSymbol lead-in before';
 
   String get ctxMoreOptionsTip => isEs
-      ? 'Más opciones del acorde (duplicar, cambiar Mayor/Menor, insertar V7, mover o eliminar).'
-      : 'More chord options (duplicate, flip Major/Minor, insert V7, move, or delete).';
+      ? 'Más opciones del acorde (duplicar, cambiar Mayor/Menor, insertar acorde puente, mover o eliminar).'
+      : 'More chord options (duplicate, flip Major/Minor, insert lead-in chord, move, or delete).';
 
   // --- Windows MIDI Drag-and-Drop ---
 

@@ -1026,7 +1026,7 @@ class _TransitionConnector extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              '$totalDistance st',
+              isCompact ? '$totalDistance' : '$totalDistance steps',
               style: TextStyle(
                 color: distColor,
                 fontSize: isCompact ? 11.0 : 12.0,
