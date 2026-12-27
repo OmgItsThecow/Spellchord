@@ -16,8 +16,6 @@ enum ArpeggioPattern {
   down,
   upDown,
   downUp,
-  upUp,
-  downDown,
   random,
 }
 
@@ -290,11 +288,9 @@ class ChordSynthesizer {
     final List<int> cycle;
     switch (pattern) {
       case ArpeggioPattern.up:
-      case ArpeggioPattern.upUp:
         cycle = sortedNotes;
         break;
       case ArpeggioPattern.down:
-      case ArpeggioPattern.downDown:
         cycle = sortedNotes.reversed.toList(growable: false);
         break;
       case ArpeggioPattern.upDown:

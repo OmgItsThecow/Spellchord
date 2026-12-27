@@ -198,6 +198,27 @@ class GuitarVoicingSolver {
     int? targetInversion,
     List<int>? previousGuitarMidi,
   }) {
+    final List<GuitarVoicing> candidates = solveChordCandidates(
+      chord: chord,
+      openStringMidi: openStringMidi,
+      stringMask: stringMask,
+      targetInversion: targetInversion,
+      previousGuitarMidi: previousGuitarMidi,
+    );
+    final int idx = chord.guitarVoicingIndex % candidates.length;
+    return candidates[idx];
+  }
+
+  /// Returns up to [maxCandidates] distinct, playable guitar voicings sorted
+  /// from best playability/voice-leading score to alternate neck positions.
+  static List<GuitarVoicing> solveChordCandidates({
+    required ChordSpec chord,
+    required List<int> openStringMidi,
+    required List<bool> stringMask,
+    int? targetInversion,
+    List<int>? previousGuitarMidi,
+    int maxCandidates = 8,
+  }) {
     final int numStrings = openStringMidi.length;
     final List<bool> normalizedMask = List<bool>.generate(
       numStrings,
@@ -210,23 +231,25 @@ class GuitarVoicingSolver {
     ];
 
     if (enabledStrings.isEmpty) {
-      return GuitarVoicing(
-        stringNotes: <GuitarFretNote>[
-          for (int i = 0; i < numStrings; i++)
-            GuitarFretNote(
-              stringIndex: i,
-              openMidi: openStringMidi[i],
-              isEnabled: false,
-              fret: null,
-              isRoot: false,
-              isBass: false,
-            ),
-        ],
-        inversionIndex: targetInversion ?? 0,
-        score: 0.0,
-        minFret: 0,
-        maxFret: 0,
-      );
+      return <GuitarVoicing>[
+        GuitarVoicing(
+          stringNotes: <GuitarFretNote>[
+            for (int i = 0; i < numStrings; i++)
+              GuitarFretNote(
+                stringIndex: i,
+                openMidi: openStringMidi[i],
+                isEnabled: false,
+                fret: null,
+                isRoot: false,
+                isBass: false,
+              ),
+          ],
+          inversionIndex: targetInversion ?? 0,
+          score: 0.0,
+          minFret: 0,
+          maxFret: 0,
+        ),
+      ];
     }
 
     final int invCount = chord.inversionCount.clamp(1, 12);
@@ -235,13 +258,16 @@ class GuitarVoicingSolver {
         : List<int>.generate(invCount, (int i) => i);
 
     final Set<int> allowedPcs = chord.pitchClasses.toSet();
-    final List<GuitarVoicing> candidates = <GuitarVoicing>[];
+    final List<GuitarVoicing> primaryCandidates = <GuitarVoicing>[];
 
     // Contiguous enabled-string subsets (e.g., all 4 enabled top strings,
     // or strings 5..1 when all 6 are enabled).
     final int minSliceLength = enabledStrings.length.clamp(1, 4);
 
-    void collectForInversions(List<int> inversions) {
+    void collectForInversions(
+      List<int> inversions,
+      List<GuitarVoicing> targetList,
+    ) {
       for (final int inv in inversions) {
         final int bassPc = chord.bassPitchClassForInversion(inv);
 
@@ -266,52 +292,65 @@ class GuitarVoicingSolver {
             essentialPcs: essentialPcs,
             allowedPcs: allowedPcs,
             previousGuitarMidi: previousGuitarMidi,
-            candidates: candidates,
+            candidates: targetList,
           );
         }
       }
     }
 
-    collectForInversions(primaryInversions);
+    collectForInversions(primaryInversions, primaryCandidates);
 
-    // If a forced inversion cannot be realized on the currently active string mask
-    // and tuning, fall back to any playable inversion on the enabled strings.
-    if (candidates.isEmpty && targetInversion != null && invCount > 1) {
+    final List<GuitarVoicing> alternateCandidates = <GuitarVoicing>[];
+    if (targetInversion != null && invCount > 1) {
       final List<int> otherInversions = <int>[
         for (int i = 0; i < invCount; i++)
           if (i != primaryInversions.first) i,
       ];
-      collectForInversions(otherInversions);
+      collectForInversions(otherInversions, alternateCandidates);
     }
 
-    if (candidates.isNotEmpty) {
-      candidates.sort((GuitarVoicing a, GuitarVoicing b) {
-        return a.score.compareTo(b.score);
-      });
+    primaryCandidates.sort(
+      (GuitarVoicing a, GuitarVoicing b) => a.score.compareTo(b.score),
+    );
+    alternateCandidates.sort(
+      (GuitarVoicing a, GuitarVoicing b) => a.score.compareTo(b.score),
+    );
+
+    final List<GuitarVoicing> combined = <GuitarVoicing>[
+      ...primaryCandidates,
+      ...alternateCandidates,
+    ];
+
+    if (combined.isNotEmpty) {
       final Set<String> seenPatterns = <String>{};
       final List<GuitarVoicing> uniqueCandidates = <GuitarVoicing>[];
-      for (final GuitarVoicing c in candidates) {
+      for (final GuitarVoicing c in combined) {
         final String sig = c.stringNotes
             .map((GuitarFretNote n) => n.fret?.toString() ?? 'x')
             .join('-');
         if (seenPatterns.add(sig)) {
           uniqueCandidates.add(c);
+          if (uniqueCandidates.length >= maxCandidates) {
+            break;
+          }
         }
       }
-      final int variantIdx =
-          chord.voicingVariantIndex % uniqueCandidates.length;
-      return uniqueCandidates[variantIdx];
+      if (uniqueCandidates.isNotEmpty) {
+        return uniqueCandidates;
+      }
     }
 
     // Graceful fallback when fewer than 3 strings are enabled or custom tuning
     // prevents a complete chord realization.
-    return _partialFallbackVoicing(
-      chord: chord,
-      openStringMidi: openStringMidi,
-      normalizedMask: normalizedMask,
-      enabledStrings: enabledStrings,
-      inversionIndex: primaryInversions.first,
-    );
+    return <GuitarVoicing>[
+      _partialFallbackVoicing(
+        chord: chord,
+        openStringMidi: openStringMidi,
+        normalizedMask: normalizedMask,
+        enabledStrings: enabledStrings,
+        inversionIndex: primaryInversions.first,
+      ),
+    ];
   }
 
   static void _searchWindowsForSlice({

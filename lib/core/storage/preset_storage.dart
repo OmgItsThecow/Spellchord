@@ -2,63 +2,38 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../models/chord_spec.dart';
+import 'app_settings_storage.dart';
 
 /// Persists custom user chord progressions to a local JSON file using only
-/// standard `dart:convert` and `dart:io` APIs.
+/// standard `dart:convert` and `dart:io` APIs, with backwards-compatible
+/// fallback reading from the legacy `harmonic_explorer` directory.
 class PresetStorage {
   PresetStorage._();
 
-  static const String _appFolder = 'harmonic_explorer';
   static const String _fileName = 'user_presets.json';
 
-  static File _resolveFile() {
-    String baseDir;
-    if (Platform.isWindows) {
-      baseDir = Platform.environment['APPDATA'] ??
-          Platform.environment['USERPROFILE'] ??
-          Directory.systemTemp.path;
-    } else if (Platform.isLinux) {
-      final String? xdg = Platform.environment['XDG_DATA_HOME'];
-      final String? home = Platform.environment['HOME'];
-      if (xdg != null && xdg.isNotEmpty) {
-        baseDir = xdg;
-      } else if (home != null && home.isNotEmpty) {
-        baseDir = '$home/.local/share';
-      } else {
-        baseDir = Directory.systemTemp.path;
-      }
-    } else if (Platform.isAndroid) {
-      final Directory tempDir = Directory.systemTemp;
-      final Directory appDataRoot = tempDir.parent;
-      if (appDataRoot.path.isNotEmpty && appDataRoot.path != tempDir.path) {
-        baseDir = '${appDataRoot.path}${Platform.pathSeparator}files';
-      } else {
-        baseDir = tempDir.path;
-      }
-    } else if (Platform.isIOS) {
-      final Directory tempDir = Directory.systemTemp;
-      final Directory appContainer = tempDir.parent;
-      if (appContainer.path.isNotEmpty && appContainer.path != tempDir.path) {
-        baseDir = '${appContainer.path}${Platform.pathSeparator}Documents';
-      } else {
-        baseDir = tempDir.path;
-      }
-    } else {
-      baseDir = Directory.systemTemp.path;
-    }
+  static File _primaryFile() => AppSettingsStorage.resolveDataFile(_fileName);
 
-    final String sep = Platform.pathSeparator;
-    return File('$baseDir$sep$_appFolder$sep$_fileName');
-  }
+  static File _legacyFile() =>
+      AppSettingsStorage.resolveDataFile(_fileName, legacy: true);
 
   /// Loads saved user presets from disk; returns an empty map if none exist.
-  static Future<Map<String, List<ChordSpec>>> loadUserPresets() async {
+  static Future<Map<String, List<ChordSpec>>> loadUserPresets({
+    File? fileOverride,
+    File? legacyFileOverride,
+  }) async {
     try {
-      final File file = _resolveFile();
-      if (!await file.exists()) {
-        return <String, List<ChordSpec>>{};
+      final File primary = fileOverride ?? _primaryFile();
+      File target = primary;
+      if (!await primary.exists()) {
+        final File legacy = legacyFileOverride ?? _legacyFile();
+        if (await legacy.exists()) {
+          target = legacy;
+        } else {
+          return <String, List<ChordSpec>>{};
+        }
       }
-      final String raw = await file.readAsString();
+      final String raw = await target.readAsString();
       if (raw.trim().isEmpty) {
         return <String, List<ChordSpec>>{};
       }
@@ -90,10 +65,11 @@ class PresetStorage {
 
   /// Writes all saved user presets to disk as formatted JSON.
   static Future<void> saveUserPresets(
-    Map<String, List<ChordSpec>> presets,
-  ) async {
+    Map<String, List<ChordSpec>> presets, {
+    File? fileOverride,
+  }) async {
     try {
-      final File file = _resolveFile();
+      final File file = fileOverride ?? _primaryFile();
       await file.parent.create(recursive: true);
       final Map<String, dynamic> payload = <String, dynamic>{
         for (final MapEntry<String, List<ChordSpec>> entry in presets.entries)

@@ -54,7 +54,7 @@ class _HarmonicExplorerAppState extends State<HarmonicExplorerApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'CowChord — Harmonic & Modal Explorer',
+      title: 'CowChord — Chord Sketchpad & Play-Along',
       debugShowCheckedModeBanner: false,
       scrollBehavior: const _DesktopScrollBehavior(),
       themeMode: ThemeMode.dark,

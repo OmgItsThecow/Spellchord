@@ -26,7 +26,6 @@ class VoiceLeadingPanel extends StatelessWidget {
     final ChordVoicing? prevVoicing = controller.previousPianoVoicing;
     final int selectedIndex = controller.selectedChordIndex;
     final bool preferFlat = controller.preferFlats;
-    final bool isBasic = controller.isBasicMode;
     final bool isPiano = controller.visualizerMode == VisualizerMode.piano;
     final Color primaryAccent = AppDarkTheme.accentFor(isPiano: isPiano);
     final AppStrings strings = controller.strings;
@@ -69,9 +68,7 @@ class VoiceLeadingPanel extends StatelessWidget {
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
-                      isBasic
-                          ? strings.voiceLeadingBasicTitle
-                          : strings.voiceLeadingTitle,
+                      strings.voiceLeadingTitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -82,26 +79,24 @@ class VoiceLeadingPanel extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (!isBasic) ...<Widget>[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppDarkTheme.bgWorkspace,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        voicing.spacingLabel,
-                        style: const TextStyle(
-                          color: AppDarkTheme.textMuted,
-                          fontSize: 10,
-                        ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppDarkTheme.bgWorkspace,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      voicing.spacingLabel,
+                      style: const TextStyle(
+                        color: AppDarkTheme.textMuted,
+                        fontSize: 10,
                       ),
                     ),
-                  ],
+                  ),
                 ],
               ),
               Row(
@@ -120,27 +115,25 @@ class VoiceLeadingPanel extends StatelessWidget {
                     tooltip: strings.nextInversionTip,
                     onTap: () => controller.stepInversion(selectedIndex, 1),
                   ),
-                  if (!isBasic) ...<Widget>[
-                    const SizedBox(width: 6),
-                    ExplainedControl(
-                      controller: controller,
-                      explanation: strings.spacingTip,
-                      child: _TextBtn(
-                        label: strings.spacingLabel,
-                        icon: Icons.layers_outlined,
-                        accent: AppDarkTheme.textSecondary,
-                        onTap: () =>
-                            controller.cycleVoicingVariant(selectedIndex),
-                      ),
+                  const SizedBox(width: 6),
+                  ExplainedControl(
+                    controller: controller,
+                    explanation: strings.spacingTip,
+                    child: _TextBtn(
+                      label: strings.spacingLabel,
+                      icon: Icons.layers_outlined,
+                      accent: AppDarkTheme.textSecondary,
+                      onTap: () =>
+                          controller.cycleVoicingVariant(selectedIndex),
                     ),
-                  ],
+                  ),
                   if (isManual) ...<Widget>[
                     const SizedBox(width: 6),
                     ExplainedControl(
                       controller: controller,
                       explanation: strings.autoOptimalTip,
                       child: _TextBtn(
-                        label: strings.autoOptimalLabel(isBasic: isBasic),
+                        label: strings.autoOptimalLabel(isBasic: false),
                         icon: Icons.auto_fix_high_rounded,
                         accent: primaryAccent,
                         onTap: () =>
@@ -157,7 +150,6 @@ class VoiceLeadingPanel extends StatelessWidget {
           Expanded(
             child: ListView(
               children: <Widget>[
-                // Plain-language connection summary (shown in both Basic and Advanced modes)
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(10),
@@ -182,117 +174,10 @@ class VoiceLeadingPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
 
-                if (isBasic)
-                  // Easy 1-click inversion cards
-                  ...List<Widget>.generate(candidates.length, (int i) {
-                    final ChordVoicing cand = candidates[i];
-                    final bool active =
-                        cand.inversionIndex == voicing.inversionIndex;
-                    final String bassName = MidiPitch.pitchClassName(
-                      cand.bassPc,
-                      preferFlat: preferFlat,
-                    );
-                    final String invName =
-                        strings.inversionLabel(cand.inversionIndex);
-
-                    return Padding(
-                      padding: EdgeInsets.only(
-                        bottom: i == candidates.length - 1 ? 0 : 7,
-                      ),
-                      child: ExplainedControl(
-                        controller: controller,
-                        explanation: strings.inversionChipTip(invName, bassName),
-                        child: InkWell(
-                          onTap: () => controller.setManualInversion(
-                            selectedIndex,
-                            cand.inversionIndex,
-                          ),
-                          borderRadius: BorderRadius.circular(9),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 9,
-                            ),
-                            decoration: BoxDecoration(
-                              color: active
-                                  ? primaryAccent
-                                      .withValues(alpha: 0.14)
-                                  : AppDarkTheme.bgWorkspace,
-                              borderRadius: BorderRadius.circular(9),
-                              border: Border.all(
-                                color: active
-                                    ? primaryAccent
-                                    : AppDarkTheme.borderSubtle,
-                              ),
-                            ),
-                            child: Row(
-                              children: <Widget>[
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: <Widget>[
-                                      Text(
-                                        invName,
-                                        style: TextStyle(
-                                          color: active
-                                              ? primaryAccent
-                                              : AppDarkTheme.textPrimary,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        strings.basicInversionMetrics(
-                                          cand.commonToneCount,
-                                          cand.totalSemitoneDistance,
-                                          isFirst: prevVoicing == null,
-                                        ),
-                                        style: const TextStyle(
-                                          color: AppDarkTheme.textSecondary,
-                                          fontSize: 11.5,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppDarkTheme.rootNoteAccent(
-                                      isPiano: controller.visualizerMode ==
-                                          VisualizerMode.piano,
-                                    ).withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    strings.bassNoteBadge(bassName),
-                                    style: TextStyle(
-                                      color: AppDarkTheme.rootNoteAccent(
-                                        isPiano: controller.visualizerMode ==
-                                            VisualizerMode.piano,
-                                      ),
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  })
-                else ...<Widget>[
-                  // Advanced Mode: Candidate inversions selector strip
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
+                // Candidate inversions selector strip
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
                       children: candidates.map((ChordVoicing cand) {
                         final bool active =
                             cand.inversionIndex == voicing.inversionIndex;
@@ -495,7 +380,6 @@ class VoiceLeadingPanel extends StatelessWidget {
                       ],
                     );
                   }),
-                ],
               ],
             ),
           ),

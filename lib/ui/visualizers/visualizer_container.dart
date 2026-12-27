@@ -13,7 +13,8 @@ import 'guitar_fretboard_painter.dart';
 import 'piano_roll_painter.dart';
 
 /// Lower-workspace container featuring a mode switcher between Piano Mode and
-/// Guitar Mode plus active MIDI voicing metadata and role color legend.
+/// Guitar Mode, direct voicing/shape steppers, scale overlay toggle, active
+/// chord readout, and role color legend.
 class VisualizerContainer extends StatelessWidget {
   const VisualizerContainer({
     super.key,
@@ -27,9 +28,14 @@ class VisualizerContainer extends StatelessWidget {
     final ChordSpec? chord = controller.selectedChord;
     final ChordVoicing? pianoVoicing = controller.selectedPianoVoicing;
     final GuitarVoicing? guitarVoicing = controller.selectedGuitarVoicing;
+    final int selectedIndex = controller.selectedChordIndex;
     final bool preferFlat = controller.preferFlats;
     final bool isPiano = controller.visualizerMode == VisualizerMode.piano;
+    final Color primaryAccent = AppDarkTheme.accentFor(isPiano: isPiano);
     final AppStrings strings = controller.strings;
+    final int guitarShapeCount =
+        controller.candidateGuitarVoicingsForSelected.length;
+    final int guitarShapeIdx = controller.selectedGuitarVoicingPositionIndex;
 
     final List<int> activeMidi = isPiano
         ? (pianoVoicing?.midiNotes ?? const <int>[])
@@ -46,9 +52,9 @@ class VisualizerContainer extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          // Header: Mode Switcher + Active Voicing Info + Legend
+          // Header: Mode Switcher + Voicing/Shape Steppers + Fretboard Setup + Info + Legend
           Wrap(
-            spacing: 12,
+            spacing: 10,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             alignment: WrapAlignment.spaceBetween,
@@ -97,33 +103,154 @@ class VisualizerContainer extends StatelessWidget {
                 ),
               ),
 
-              // Fretboard Setup button (Guitar Mode only, full words)
-              if (!isPiano)
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppDarkTheme.tonicColor,
-                    side: BorderSide(
-                      color: AppDarkTheme.tonicColor.withValues(alpha: 0.45),
+              // Direct Piano Inversion Stepper OR Guitar Shape Stepper + Setup
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  if (isPiano && chord != null && pianoVoicing != null) ...<Widget>[
+                    _StepperPill(
+                      controller: controller,
+                      label: strings
+                          .shortInversionLabel(pianoVoicing.inversionIndex),
+                      accent: primaryAccent,
+                      prevTip: strings.prevInversionTip,
+                      nextTip: strings.nextInversionTip,
+                      onPrev: () => controller.stepInversion(selectedIndex, -1),
+                      onNext: () => controller.stepInversion(selectedIndex, 1),
                     ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
+                    if (chord.manualInversion != null)
+                      ExplainedControl(
+                        controller: controller,
+                        explanation: strings.autoOptimalTip,
+                        child: InkWell(
+                          onTap: () =>
+                              controller.setManualInversion(selectedIndex, null),
+                          borderRadius: BorderRadius.circular(7),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: primaryAccent.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(7),
+                              border: Border.all(
+                                color: primaryAccent.withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: Text(
+                              strings.autoTag,
+                              style: TextStyle(
+                                color: primaryAccent,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                  if (!isPiano) ...<Widget>[
+                    if (guitarShapeCount > 1)
+                      _StepperPill(
+                        controller: controller,
+                        label: strings.guitarShapeLabel(
+                          guitarShapeIdx,
+                          guitarShapeCount,
+                        ),
+                        accent: AppDarkTheme.tonicColor,
+                        prevTip: strings.prevInversionTip,
+                        nextTip: strings.nextInversionTip,
+                        prevKey: const ValueKey<String>('guitar_shape_prev'),
+                        nextKey: const ValueKey<String>('guitar_shape_next'),
+                        onPrev: () =>
+                            controller.stepGuitarVoicing(selectedIndex, -1),
+                        onNext: () =>
+                            controller.stepGuitarVoicing(selectedIndex, 1),
+                      ),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppDarkTheme.tonicColor,
+                        side: BorderSide(
+                          color: AppDarkTheme.tonicColor.withValues(alpha: 0.45),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 7,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      onPressed: () => _openFretboardSetupSheet(context),
+                      child: Text(
+                        controller.language == AppLanguage.es
+                            ? 'Ajustar diapasón'
+                            : 'Fretboard Setup',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                  ],
+                  // Scale Overlay quick toggle
+                  ExplainedControl(
+                    controller: controller,
+                    explanation: strings.improvScalesTabTip,
+                    child: InkWell(
+                      key: const ValueKey<String>('visualizer_scale_toggle'),
+                      onTap: controller.toggleScaleOverlay,
+                      borderRadius: BorderRadius.circular(7),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: controller.showScaleOverlay
+                              ? AppDarkTheme.subdominantColor
+                                  .withValues(alpha: 0.18)
+                              : AppDarkTheme.bgWorkspace,
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(
+                            color: controller.showScaleOverlay
+                                ? AppDarkTheme.subdominantColor
+                                : AppDarkTheme.borderSubtle,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Icon(
+                              Icons.auto_awesome_rounded,
+                              size: 13,
+                              color: controller.showScaleOverlay
+                                  ? AppDarkTheme.subdominantColor
+                                  : AppDarkTheme.textMuted,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              strings.scaleOverlayShortLabel,
+                              style: TextStyle(
+                                color: controller.showScaleOverlay
+                                    ? AppDarkTheme.subdominantColor
+                                    : AppDarkTheme.textSecondary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                  onPressed: () => _openFretboardSetupSheet(context),
-                  child: Text(
-                    controller.language == AppLanguage.es
-                        ? 'Ajustar diapasón'
-                        : 'Fretboard Setup',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
+                ],
+              ),
 
               // Active chord & note readout
               if (chord != null && activeMidi.isNotEmpty)
@@ -164,26 +291,30 @@ class VisualizerContainer extends StatelessWidget {
                   ],
                 ),
 
-              // Color legend (Advanced Mode only)
-              if (!controller.isBasicMode)
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 4,
-                  children: <Widget>[
+              // Color legend
+              Wrap(
+                spacing: 10,
+                runSpacing: 4,
+                children: <Widget>[
+                  _LegendDot(
+                    color: AppDarkTheme.rootNoteAccent(isPiano: isPiano),
+                    label: strings.bassRootLegend,
+                  ),
+                  _LegendDot(
+                    color: AppDarkTheme.accentFor(isPiano: isPiano),
+                    label: strings.upperTonesLegend,
+                  ),
+                  _LegendDot(
+                    color: AppDarkTheme.commonToneHighlight,
+                    label: strings.commonToneLegend,
+                  ),
+                  if (controller.showScaleOverlay)
                     _LegendDot(
-                      color: AppDarkTheme.rootNoteAccent(isPiano: isPiano),
-                      label: strings.bassRootLegend,
+                      color: AppDarkTheme.subdominantColor,
+                      label: strings.scaleToneLegend,
                     ),
-                    _LegendDot(
-                      color: AppDarkTheme.accentFor(isPiano: isPiano),
-                      label: strings.upperTonesLegend,
-                    ),
-                    _LegendDot(
-                      color: AppDarkTheme.commonToneHighlight,
-                      label: strings.commonToneLegend,
-                    ),
-                  ],
-                ),
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -212,16 +343,9 @@ class VisualizerContainer extends StatelessWidget {
           listenable: controller,
           builder: (BuildContext _, Widget? __) {
             final bool isEs = controller.language == AppLanguage.es;
-            final bool isBasic = controller.isBasicMode;
             final AppStrings strings = controller.strings;
             final List<int> tuning = controller.guitarTuningMidi;
             final List<bool> mask = controller.guitarStringMask;
-            final List<GuitarStringMaskPreset> visibleMaskPresets = isBasic
-                ? const <GuitarStringMaskPreset>[
-                    GuitarStringMaskPreset.allSix,
-                    GuitarStringMaskPreset.topFour,
-                  ]
-                : GuitarStringMaskPreset.presetsForSixStrings;
 
             return SafeArea(
               child: SingleChildScrollView(
@@ -238,38 +362,9 @@ class VisualizerContainer extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    if (!isBasic) ...<Widget>[
-                      const SizedBox(height: 14),
-                      Text(
-                        strings.guitarTuningLabel,
-                        style: const TextStyle(
-                          color: AppDarkTheme.textSecondary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: GuitarTuningPreset.all
-                            .map((GuitarTuningPreset preset) {
-                          final bool selected =
-                              _matchingPresetName(tuning) == preset.name;
-                          return ChoiceChip(
-                            label: Text(preset.name),
-                            selected: selected,
-                            onSelected: (_) => controller
-                                .applyGuitarTuningPreset(preset.openStringMidi),
-                          );
-                        }).toList(growable: false),
-                      ),
-                    ],
                     const SizedBox(height: 14),
                     Text(
-                      isBasic
-                          ? strings.guitarMaskBasicLabel
-                          : strings.guitarMaskLabel,
+                      strings.guitarTuningLabel,
                       style: const TextStyle(
                         color: AppDarkTheme.textSecondary,
                         fontSize: 12,
@@ -280,7 +375,32 @@ class VisualizerContainer extends StatelessWidget {
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
-                      children: visibleMaskPresets
+                      children: GuitarTuningPreset.all
+                          .map((GuitarTuningPreset preset) {
+                        final bool selected =
+                            _matchingPresetName(tuning) == preset.name;
+                        return ChoiceChip(
+                          label: Text(preset.name),
+                          selected: selected,
+                          onSelected: (_) => controller
+                              .applyGuitarTuningPreset(preset.openStringMidi),
+                        );
+                      }).toList(growable: false),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      strings.guitarMaskLabel,
+                      style: const TextStyle(
+                        color: AppDarkTheme.textSecondary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: GuitarStringMaskPreset.presetsForSixStrings
                           .map((GuitarStringMaskPreset preset) {
                         final bool selected = _masksEqual(mask, preset.mask);
                         final String label =
@@ -342,6 +462,92 @@ class VisualizerContainer extends StatelessWidget {
       }
     }
     return true;
+  }
+}
+
+class _StepperPill extends StatelessWidget {
+  const _StepperPill({
+    required this.controller,
+    required this.label,
+    required this.accent,
+    required this.prevTip,
+    required this.nextTip,
+    required this.onPrev,
+    required this.onNext,
+    this.prevKey,
+    this.nextKey,
+  });
+
+  final ExplorerController controller;
+  final String label;
+  final Color accent;
+  final String prevTip;
+  final String nextTip;
+  final VoidCallback onPrev;
+  final VoidCallback onNext;
+  final Key? prevKey;
+  final Key? nextKey;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppDarkTheme.bgWorkspace,
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: AppDarkTheme.borderSubtle),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          ExplainedControl(
+            controller: controller,
+            explanation: prevTip,
+            child: InkWell(
+              key: prevKey,
+              onTap: onPrev,
+              borderRadius: BorderRadius.circular(5),
+              child: const Padding(
+                padding: EdgeInsets.all(2),
+                child: Icon(
+                  Icons.chevron_left_rounded,
+                  size: 16,
+                  color: AppDarkTheme.textPrimary,
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            child: Text(
+              label,
+              style: TextStyle(
+                color: accent,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          ExplainedControl(
+            controller: controller,
+            explanation: nextTip,
+            child: InkWell(
+              key: nextKey,
+              onTap: onNext,
+              borderRadius: BorderRadius.circular(5),
+              child: const Padding(
+                padding: EdgeInsets.all(2),
+                child: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 16,
+                  color: AppDarkTheme.textPrimary,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

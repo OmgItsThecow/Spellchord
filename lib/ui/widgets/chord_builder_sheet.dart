@@ -7,12 +7,11 @@ import '../../core/models/interval_profile.dart';
 import '../../core/models/midi_pitch.dart';
 import '../theme/dark_theme.dart';
 
-/// Opens a dark-themed dialog to construct or modify a chord.
-/// In Basic Mode, raw MIDI interval math, extensions, and alterations are hidden.
+/// Opens a dark-themed dialog to construct or modify a chord with full
+/// access to triads, sevenths, extensions, and chromatic alterations.
 Future<ChordSpec?> showChordBuilderDialog({
   required BuildContext context,
   required AppStrings strings,
-  required bool isBasicMode,
   ChordSpec? initialChord,
   bool preferFlat = false,
 }) {
@@ -20,7 +19,6 @@ Future<ChordSpec?> showChordBuilderDialog({
     context: context,
     builder: (BuildContext ctx) => _ChordBuilderDialog(
       strings: strings,
-      isBasicMode: isBasicMode,
       initialChord: initialChord,
       preferFlat: preferFlat,
     ),
@@ -30,13 +28,11 @@ Future<ChordSpec?> showChordBuilderDialog({
 class _ChordBuilderDialog extends StatefulWidget {
   const _ChordBuilderDialog({
     required this.strings,
-    required this.isBasicMode,
     required this.initialChord,
     required this.preferFlat,
   });
 
   final AppStrings strings;
-  final bool isBasicMode;
   final ChordSpec? initialChord;
   final bool preferFlat;
 
@@ -72,33 +68,15 @@ class _ChordBuilderDialogState extends State<_ChordBuilderDialog> {
         alterations: Set<ChordAlteration>.unmodifiable(_alterations),
         manualInversion: widget.initialChord?.manualInversion,
         voicingVariantIndex: widget.initialChord?.voicingVariantIndex ?? 0,
+        beats: widget.initialChord?.beats ?? ChordSpec.defaultBeats,
+        guitarVoicingIndex: widget.initialChord?.guitarVoicingIndex ?? 0,
       );
 
   @override
   Widget build(BuildContext context) {
     final AppStrings strings = widget.strings;
-    final bool isBasic = widget.isBasicMode;
     final ChordSpec preview = _previewChord;
-    final List<int> intervals = preview.intervals;
     final List<int> pcs = preview.pitchClasses;
-
-    final List<TriadQuality> triadOptions = isBasic
-        ? const <TriadQuality>[
-            TriadQuality.major,
-            TriadQuality.minor,
-            TriadQuality.diminished,
-            TriadQuality.sus4,
-          ]
-        : TriadQuality.values;
-
-    final List<SeventhQuality> seventhOptions = isBasic
-        ? const <SeventhQuality>[
-            SeventhQuality.none,
-            SeventhQuality.major7,
-            SeventhQuality.dominant7,
-            SeventhQuality.minor7,
-          ]
-        : SeventhQuality.values;
 
     return AlertDialog(
       backgroundColor: AppDarkTheme.cardSurface,
@@ -146,40 +124,28 @@ class _ChordBuilderDialogState extends State<_ChordBuilderDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              if (!isBasic) ...<Widget>[
-                // Live MIDI math strip (Advanced Mode only)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AppDarkTheme.bgWorkspace,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppDarkTheme.borderSubtle),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        '${strings.semitoneIntervalsPrefix}: $intervals',
-                        style: const TextStyle(
-                          color: AppDarkTheme.textSecondary,
-                          fontSize: 11.5,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${strings.pitchClassesPrefix}: ${pcs.map((int pc) => MidiPitch.pitchClassName(pc, preferFlat: widget.preferFlat)).join(" · ")}',
-                        style: const TextStyle(
-                          color: AppDarkTheme.rootNoteHighlight,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
+              // Compact chord tone preview
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: AppDarkTheme.bgWorkspace,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppDarkTheme.borderSubtle),
+                ),
+                child: Text(
+                  '${strings.pitchClassesPrefix}: ${pcs.map((int pc) => MidiPitch.pitchClassName(pc, preferFlat: widget.preferFlat)).join(" · ")}',
+                  style: const TextStyle(
+                    color: AppDarkTheme.rootNoteHighlight,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 14),
-              ],
+              ),
+              const SizedBox(height: 14),
 
               _SectionLabel(strings.rootBasicSection),
               const SizedBox(height: 6),
@@ -207,7 +173,7 @@ class _ChordBuilderDialogState extends State<_ChordBuilderDialog> {
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
-                children: triadOptions.map((TriadQuality t) {
+                children: TriadQuality.values.map((TriadQuality t) {
                   return _SelectableChip(
                     label: strings.triadName(t),
                     selected: _triad == t,
@@ -223,7 +189,7 @@ class _ChordBuilderDialogState extends State<_ChordBuilderDialog> {
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
-                children: seventhOptions.map((SeventhQuality s) {
+                children: SeventhQuality.values.map((SeventhQuality s) {
                   return _SelectableChip(
                     label: strings.seventhName(s),
                     selected: _seventh == s,
@@ -239,45 +205,44 @@ class _ChordBuilderDialogState extends State<_ChordBuilderDialog> {
                 }).toList(),
               ),
 
-              if (!isBasic) ...<Widget>[
-                const SizedBox(height: 14),
-                _SectionLabel(strings.extensionsSection),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: ChordExtension.values.map((ChordExtension ext) {
-                    final bool active = _extensions.contains(ext);
-                    return _SelectableChip(
-                      label: _extensionLabel(ext),
-                      selected: active,
-                      accent: AppDarkTheme.secondaryDomColor,
-                      onTap: () => setState(() {
-                        if (active) {
-                          _extensions.remove(ext);
-                        } else {
-                          if (ext == ChordExtension.sixth) {
-                            _extensions.remove(ChordExtension.sixNine);
-                          } else if (ext == ChordExtension.sixNine) {
-                            _extensions.remove(ChordExtension.sixth);
-                          }
-                          _extensions.add(ext);
+              const SizedBox(height: 14),
+              _SectionLabel(strings.extensionsSection),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: ChordExtension.values.map((ChordExtension ext) {
+                  final bool active = _extensions.contains(ext);
+                  return _SelectableChip(
+                    label: _extensionLabel(ext),
+                    selected: active,
+                    accent: AppDarkTheme.secondaryDomColor,
+                    onTap: () => setState(() {
+                      if (active) {
+                        _extensions.remove(ext);
+                      } else {
+                        if (ext == ChordExtension.sixth) {
+                          _extensions.remove(ChordExtension.sixNine);
+                        } else if (ext == ChordExtension.sixNine) {
+                          _extensions.remove(ChordExtension.sixth);
                         }
-                      }),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 14),
-                _SectionLabel(strings.alterationsSection),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: ChordAlteration.values.map((ChordAlteration alt) {
-                    final bool active = _alterations.contains(alt);
-                    return _SelectableChip(
-                      label: _alterationLabel(alt),
-                      selected: active,
+                        _extensions.add(ext);
+                      }
+                    }),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 14),
+              _SectionLabel(strings.alterationsSection),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: ChordAlteration.values.map((ChordAlteration alt) {
+                  final bool active = _alterations.contains(alt);
+                  return _SelectableChip(
+                    label: _alterationLabel(alt),
+                    selected: active,
                       accent: AppDarkTheme.dominantColor,
                       onTap: () => setState(() {
                         if (active) {
@@ -289,7 +254,6 @@ class _ChordBuilderDialogState extends State<_ChordBuilderDialog> {
                     );
                   }).toList(),
                 ),
-              ],
             ],
           ),
         ),

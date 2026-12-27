@@ -13,14 +13,16 @@ class MidiExporter {
 
   /// Encodes a sequence of chords (each chord is a list of MIDI pitches 0..127)
   /// into a valid Standard MIDI File (Format 0, single track).
-  /// Each chord occupies 1 bar (4 beats) with a slight 40-tick release gap
-  /// before the next bar so DAWs keep consecutive repeated notes cleanly separated.
+  /// When [chordBeats] is provided, each chord occupies `chordBeats[i]` beats;
+  /// otherwise [beatsPerChord] is used. A short release gap separates
+  /// consecutive chords so DAWs keep repeated notes cleanly articulated.
   static Uint8List encodeMidiBytes({
     required List<List<int>> chordMidiNotes,
-    String trackName = 'Spellchord',
+    String trackName = 'CowChord',
     int bpm = defaultBpm,
     int ticksPerBeat = defaultTicksPerBeat,
     int beatsPerChord = 4,
+    List<int>? chordBeats,
     int velocity = defaultVelocity,
   }) {
     final BytesBuilder track = BytesBuilder(copy: false);
@@ -52,13 +54,19 @@ class MidiExporter {
     track.add(const <int>[0xFF, 0x58, 0x04, 0x04, 0x02, 0x18, 0x08]);
 
     // 4. Chord note events
-    final int barTicks = ticksPerBeat * beatsPerChord;
-    final int releaseGap = (ticksPerBeat ~/ 12).clamp(1, barTicks ~/ 4);
-    final int holdTicks = barTicks - releaseGap;
     final int safeVel = velocity.clamp(1, 127);
 
     int pendingDelta = 0;
-    for (final List<int> rawNotes in chordMidiNotes) {
+    for (int chordIdx = 0; chordIdx < chordMidiNotes.length; chordIdx++) {
+      final List<int> rawNotes = chordMidiNotes[chordIdx];
+      final int beats = (chordBeats != null && chordIdx < chordBeats.length
+              ? chordBeats[chordIdx]
+              : beatsPerChord)
+          .clamp(1, 16);
+      final int slotTicks = ticksPerBeat * beats;
+      final int releaseGap = (ticksPerBeat ~/ 12).clamp(1, slotTicks ~/ 4);
+      final int holdTicks = slotTicks - releaseGap;
+
       final List<int> uniqueNotes = rawNotes
           .map((int n) => n.clamp(0, 127))
           .toSet()
@@ -66,7 +74,7 @@ class MidiExporter {
         ..sort();
 
       if (uniqueNotes.isEmpty) {
-        pendingDelta += barTicks;
+        pendingDelta += slotTicks;
         continue;
       }
 
@@ -122,10 +130,11 @@ class MidiExporter {
     required List<List<int>> chordMidiNotes,
     required String suggestedName,
     int bpm = defaultBpm,
+    List<int>? chordBeats,
   }) {
     final String safeName = _sanitizeFileName(suggestedName);
     final Directory dir = Directory(
-      '${Directory.systemTemp.path}${Platform.pathSeparator}spellchord_midi',
+      '${Directory.systemTemp.path}${Platform.pathSeparator}cowchord_midi',
     );
     if (!dir.existsSync()) {
       dir.createSync(recursive: true);
@@ -137,9 +146,69 @@ class MidiExporter {
       chordMidiNotes: chordMidiNotes,
       trackName: safeName,
       bpm: bpm,
+      chordBeats: chordBeats,
     );
     file.writeAsBytesSync(bytes, flush: true);
     return file;
+  }
+
+  /// Exports a `.mid` file into a user-accessible Downloads/Documents folder
+  /// across Windows, Linux, macOS, Android, and iOS.
+  static Future<File> exportMidiToUserDirectory({
+    required List<List<int>> chordMidiNotes,
+    required String suggestedName,
+    int bpm = defaultBpm,
+    List<int>? chordBeats,
+    Directory? directoryOverride,
+  }) async {
+    final String safeName = _sanitizeFileName(suggestedName);
+    final Directory dir = directoryOverride ?? _resolveExportDirectory();
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    final File file = File(
+      '${dir.path}${Platform.pathSeparator}$safeName.mid',
+    );
+    final Uint8List bytes = encodeMidiBytes(
+      chordMidiNotes: chordMidiNotes,
+      trackName: safeName,
+      bpm: bpm,
+      chordBeats: chordBeats,
+    );
+    await file.writeAsBytes(bytes, flush: true);
+    return file;
+  }
+
+  static Directory _resolveExportDirectory() {
+    final String sep = Platform.pathSeparator;
+    if (Platform.isWindows) {
+      final String? profile = Platform.environment['USERPROFILE'];
+      if (profile != null && profile.isNotEmpty) {
+        final Directory downloads = Directory('$profile${sep}Downloads');
+        if (downloads.existsSync()) return downloads;
+        return Directory('$profile${sep}Documents${sep}CowChord');
+      }
+    } else if (Platform.isLinux || Platform.isMacOS) {
+      final String? home = Platform.environment['HOME'];
+      if (home != null && home.isNotEmpty) {
+        final Directory downloads = Directory('$home${sep}Downloads');
+        if (downloads.existsSync()) return downloads;
+        return Directory('$home${sep}Documents${sep}CowChord');
+      }
+    } else if (Platform.isIOS) {
+      final Directory container = Directory.systemTemp.parent;
+      if (container.path.isNotEmpty &&
+          container.path != Directory.systemTemp.path) {
+        return Directory('${container.path}${sep}Documents${sep}CowChord');
+      }
+    } else if (Platform.isAndroid) {
+      final Directory appRoot = Directory.systemTemp.parent;
+      if (appRoot.path.isNotEmpty &&
+          appRoot.path != Directory.systemTemp.path) {
+        return Directory('${appRoot.path}${sep}files${sep}midi');
+      }
+    }
+    return Directory('${Directory.systemTemp.path}${sep}cowchord_midi');
   }
 
   static String _sanitizeFileName(String raw) {
@@ -149,7 +218,7 @@ class MidiExporter {
         .replaceAll(RegExp(r'[^A-Za-z0-9_\-]+'), '_')
         .replaceAll(RegExp(r'_+'), '_')
         .replaceAll(RegExp(r'^_|_$'), '');
-    return cleaned.isEmpty ? 'Spellchord' : cleaned;
+    return cleaned.isEmpty ? 'CowChord' : cleaned;
   }
 
   static void _writeVarLen(BytesBuilder builder, int value) {

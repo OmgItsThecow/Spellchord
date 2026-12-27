@@ -71,7 +71,8 @@ class _GuitarFretboardVisualizerState extends State<GuitarFretboardVisualizer> {
     }
     final ChordSpec? chord = controller.selectedChord;
     final bool preferFlat = controller.preferFlats;
-    final bool isBasic = controller.isBasicMode;
+    final Set<int> scaleOverlayPcs = controller.activeScaleOverlayPitchClasses;
+    final int? scaleOverlayRootPc = controller.activeScaleOverlayRootPc;
     final AppStrings strings = controller.strings;
 
     final int prevIndex = controller.selectedChordIndex - 1;
@@ -83,7 +84,6 @@ class _GuitarFretboardVisualizerState extends State<GuitarFretboardVisualizer> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-
         // Responsive Fretboard Workspace:
         // Wide (>=600): left string column + full 14-fret neck
         // Compact (<600 portrait): top string chips + auto-zoomed 5-fret full-width neck
@@ -100,7 +100,8 @@ class _GuitarFretboardVisualizerState extends State<GuitarFretboardVisualizer> {
                   chord: chord,
                   prevMidiSet: prevMidiSet,
                   preferFlat: preferFlat,
-                  isBasic: isBasic,
+                  scaleOverlayPcs: scaleOverlayPcs,
+                  scaleOverlayRootPc: scaleOverlayRootPc,
                   strings: strings,
                 );
               }
@@ -112,7 +113,8 @@ class _GuitarFretboardVisualizerState extends State<GuitarFretboardVisualizer> {
                 chord: chord,
                 prevMidiSet: prevMidiSet,
                 preferFlat: preferFlat,
-                isBasic: isBasic,
+                scaleOverlayPcs: scaleOverlayPcs,
+                scaleOverlayRootPc: scaleOverlayRootPc,
                 strings: strings,
               );
             },
@@ -130,15 +132,16 @@ class _GuitarFretboardVisualizerState extends State<GuitarFretboardVisualizer> {
     required ChordSpec? chord,
     required Set<int> prevMidiSet,
     required bool preferFlat,
-    required bool isBasic,
+    required Set<int> scaleOverlayPcs,
+    required int? scaleOverlayRootPc,
     required AppStrings strings,
   }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // Left column: per-string active/mute toggle (+ tuning steppers in Advanced Mode)
+        // Left column: per-string active/mute toggle + tuning steppers
         SizedBox(
-          width: isBasic ? 82 : 148,
+          width: 148,
           child: Padding(
             padding: const EdgeInsets.only(top: 12, bottom: 20),
             child: Column(
@@ -160,7 +163,7 @@ class _GuitarFretboardVisualizerState extends State<GuitarFretboardVisualizer> {
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: SizedBox(
-                        width: isBasic ? 82 : 148,
+                        width: 148,
                         child: Row(
                           children: <Widget>[
                             // Mute/Enable string boolean mask button
@@ -204,21 +207,19 @@ class _GuitarFretboardVisualizerState extends State<GuitarFretboardVisualizer> {
                                 ),
                               ),
                             ),
-                            if (!isBasic) ...<Widget>[
-                              const SizedBox(width: 4),
-                              ExplainedControl(
-                                controller: controller,
-                                explanation: strings.tuneDownTip(
-                                  stringNum,
-                                  openMidi,
-                                ),
-                                child: _SmallTuneStepBtn(
-                                  label: '-',
-                                  onTap: () => controller
-                                      .adjustGuitarStringTuning(sIdx, -1),
-                                ),
+                            const SizedBox(width: 4),
+                            ExplainedControl(
+                              controller: controller,
+                              explanation: strings.tuneDownTip(
+                                stringNum,
+                                openMidi,
                               ),
-                            ],
+                              child: _SmallTuneStepBtn(
+                                label: '-',
+                                onTap: () => controller
+                                    .adjustGuitarStringTuning(sIdx, -1),
+                              ),
+                            ),
                             Expanded(
                               child: Text(
                                 openLabel,
@@ -232,19 +233,18 @@ class _GuitarFretboardVisualizerState extends State<GuitarFretboardVisualizer> {
                                 ),
                               ),
                             ),
-                            if (!isBasic)
-                              ExplainedControl(
-                                controller: controller,
-                                explanation: strings.tuneUpTip(
-                                  stringNum,
-                                  openMidi,
-                                ),
-                                child: _SmallTuneStepBtn(
-                                  label: '+',
-                                  onTap: () => controller
-                                      .adjustGuitarStringTuning(sIdx, 1),
-                                ),
+                            ExplainedControl(
+                              controller: controller,
+                              explanation: strings.tuneUpTip(
+                                stringNum,
+                                openMidi,
                               ),
+                              child: _SmallTuneStepBtn(
+                                label: '+',
+                                onTap: () => controller
+                                    .adjustGuitarStringTuning(sIdx, 1),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -276,6 +276,8 @@ class _GuitarFretboardVisualizerState extends State<GuitarFretboardVisualizer> {
                     visibleFretCount: GuitarFretboardPainter.totalFrets,
                     showStringLabels: false,
                     leftHanded: controller.leftHandedFretboard,
+                    scaleOverlayPcs: scaleOverlayPcs,
+                    scaleOverlayRootPc: scaleOverlayRootPc,
                   ),
                 ),
               );
@@ -294,7 +296,8 @@ class _GuitarFretboardVisualizerState extends State<GuitarFretboardVisualizer> {
     required ChordSpec? chord,
     required Set<int> prevMidiSet,
     required bool preferFlat,
-    required bool isBasic,
+    required Set<int> scaleOverlayPcs,
+    required int? scaleOverlayRootPc,
     required AppStrings strings,
   }) {
     const int visibleFretCount = 5;
@@ -432,53 +435,51 @@ class _GuitarFretboardVisualizerState extends State<GuitarFretboardVisualizer> {
                 );
               }),
 
-              if (!isBasic) ...<Widget>[
-                const SizedBox(width: 2),
-                ExplainedControl(
-                  controller: controller,
-                  explanation: strings.fineTuneToggleTip,
-                  child: InkWell(
-                    onTap: () => setState(
-                      () => _showMobileFineTune = !_showMobileFineTune,
+              const SizedBox(width: 2),
+              ExplainedControl(
+                controller: controller,
+                explanation: strings.fineTuneToggleTip,
+                child: InkWell(
+                  onTap: () => setState(
+                    () => _showMobileFineTune = !_showMobileFineTune,
+                  ),
+                  borderRadius: BorderRadius.circular(5),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 4,
                     ),
-                    borderRadius: BorderRadius.circular(5),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
+                    decoration: BoxDecoration(
+                      color: _showMobileFineTune
+                          ? AppDarkTheme.subdominantColor
+                              .withValues(alpha: 0.16)
+                          : AppDarkTheme.bgWorkspace,
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(
                         color: _showMobileFineTune
                             ? AppDarkTheme.subdominantColor
-                                .withValues(alpha: 0.16)
-                            : AppDarkTheme.bgWorkspace,
-                        borderRadius: BorderRadius.circular(5),
-                        border: Border.all(
-                          color: _showMobileFineTune
-                              ? AppDarkTheme.subdominantColor
-                              : AppDarkTheme.borderSubtle,
-                        ),
+                            : AppDarkTheme.borderSubtle,
                       ),
-                      child: Text(
-                        strings.fineTuneToggleLabel,
-                        style: TextStyle(
-                          color: _showMobileFineTune
-                              ? AppDarkTheme.subdominantColor
-                              : AppDarkTheme.textSecondary,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                        ),
+                    ),
+                    child: Text(
+                      strings.fineTuneToggleLabel,
+                      style: TextStyle(
+                        color: _showMobileFineTune
+                            ? AppDarkTheme.subdominantColor
+                            : AppDarkTheme.textSecondary,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
                 ),
-              ],
+              ),
             ],
           ),
         ),
 
-        // Optional compact fine-tune drawer in Advanced Mode (1 scrollable row)
-        if (!isBasic && _showMobileFineTune) ...<Widget>[
+        // Optional compact fine-tune drawer (1 scrollable row)
+        if (_showMobileFineTune) ...<Widget>[
           const SizedBox(height: 6),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -566,6 +567,8 @@ class _GuitarFretboardVisualizerState extends State<GuitarFretboardVisualizer> {
                     visibleFretCount: visibleFretCount,
                     showStringLabels: true,
                     leftHanded: controller.leftHandedFretboard,
+                    scaleOverlayPcs: scaleOverlayPcs,
+                    scaleOverlayRootPc: scaleOverlayRootPc,
                   ),
                 ),
               );
@@ -575,7 +578,6 @@ class _GuitarFretboardVisualizerState extends State<GuitarFretboardVisualizer> {
       ],
     );
   }
-
 }
 
 class _SmallTuneStepBtn extends StatelessWidget {
@@ -617,7 +619,8 @@ class _SmallTuneStepBtn extends StatelessWidget {
 /// CustomPainter rendering a configurable fret window (e.g. 14 frets on
 /// wide/landscape viewports or an auto-zoomed 5-fret window on narrow portrait
 /// phones) across configurable strings with active chord voicing circles,
-/// ghost chord-tone map, and dimmed muted strings.
+/// optional improv scale overlay dots, ghost chord-tone map, and dimmed muted
+/// strings.
 class GuitarFretboardPainter extends CustomPainter {
   GuitarFretboardPainter({
     required this.openStringMidi,
@@ -630,6 +633,8 @@ class GuitarFretboardPainter extends CustomPainter {
     this.visibleFretCount = totalFrets,
     this.showStringLabels = false,
     this.leftHanded = false,
+    this.scaleOverlayPcs = const <int>{},
+    this.scaleOverlayRootPc,
   });
 
   final List<int> openStringMidi;
@@ -642,6 +647,8 @@ class GuitarFretboardPainter extends CustomPainter {
   final int visibleFretCount;
   final bool showStringLabels;
   final bool leftHanded;
+  final Set<int> scaleOverlayPcs;
+  final int? scaleOverlayRootPc;
 
   static const int totalFrets = 14;
   static const Set<int> _inlayFrets = <int>{3, 5, 7, 9, 12};
@@ -777,7 +784,7 @@ class GuitarFretboardPainter extends CustomPainter {
       );
     }
 
-    // 2. Strings + optional string labels + ghost chord-tone map
+    // 2. Strings + optional string labels + scale overlay / ghost chord-tone map
     final Set<int> chordPcs = chord?.pitchClasses.toSet() ?? const <int>{};
     for (int s = 0; s < numStrings; s++) {
       final bool enabled = s < stringMask.length ? stringMask[s] : true;
@@ -812,11 +819,30 @@ class GuitarFretboardPainter extends CustomPainter {
             ..strokeWidth = thickness,
         );
 
-        // Ghost dots for all chord pitch classes along enabled strings in window
+        // Scale overlay markers (or ghost chord pitch classes when overlay is off)
         for (int f = safeStart; f <= endFret; f++) {
           final int midi = openStringMidi[s] + f;
-          if (chordPcs.contains(MidiPitch.pitchClass(midi))) {
-            final double cx = fretCenterX(f);
+          final int pc = MidiPitch.pitchClass(midi);
+          final double cx = fretCenterX(f);
+          if (scaleOverlayPcs.isNotEmpty && scaleOverlayPcs.contains(pc)) {
+            final bool isScaleRoot = scaleOverlayRootPc == pc;
+            canvas.drawCircle(
+              Offset(cx, y),
+              isScaleRoot ? 6.6 : 5.0,
+              Paint()
+                ..color = AppDarkTheme.subdominantColor
+                    .withValues(alpha: isScaleRoot ? 0.34 : 0.22),
+            );
+            canvas.drawCircle(
+              Offset(cx, y),
+              isScaleRoot ? 6.6 : 5.0,
+              Paint()
+                ..color = AppDarkTheme.subdominantColor
+                    .withValues(alpha: isScaleRoot ? 0.90 : 0.62)
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = isScaleRoot ? 1.8 : 1.2,
+            );
+          } else if (chordPcs.contains(pc)) {
             canvas.drawCircle(
               Offset(cx, y),
               4.2,
@@ -970,6 +996,11 @@ class GuitarFretboardPainter extends CustomPainter {
         oldDelegate.startFret != startFret ||
         oldDelegate.visibleFretCount != visibleFretCount ||
         oldDelegate.showStringLabels != showStringLabels ||
-        oldDelegate.leftHanded != leftHanded;
+        oldDelegate.leftHanded != leftHanded ||
+        oldDelegate.scaleOverlayRootPc != scaleOverlayRootPc ||
+        !_setsEqual(oldDelegate.scaleOverlayPcs, scaleOverlayPcs);
   }
+
+  static bool _setsEqual(Set<int> a, Set<int> b) =>
+      a.length == b.length && a.containsAll(b);
 }

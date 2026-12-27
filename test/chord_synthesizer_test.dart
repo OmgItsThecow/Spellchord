@@ -224,9 +224,12 @@ void main() {
       linked.toggleDrumsEnabled();
       expect(linked.drumsEnabled, isTrue);
 
+      final int initialBpm = linked.bpm;
       final String initialGroove = linked.cowdrumsGroove.id;
       linked.cycleCowdrumsGroove();
       expect(linked.cowdrumsGroove.id, isNot(initialGroove));
+      expect(linked.bpm, initialBpm);
+      linked.matchGrooveBpm();
       expect(linked.bpm, linked.cowdrumsGroove.recommendedBpm);
 
       final Uint8List wavWithDrums = ChordSynthesizer.synthesizeChordWav(

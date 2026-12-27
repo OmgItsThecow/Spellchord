@@ -154,7 +154,9 @@ class _PianoKeyboardVisualizerState extends State<PianoKeyboardVisualizer> {
     final ChordVoicing? voicing = widget.controller.selectedPianoVoicing;
     final ChordVoicing? prevVoicing = widget.controller.previousPianoVoicing;
     final bool preferFlat = widget.controller.preferFlats;
-    final bool isBasic = widget.controller.isBasicMode;
+    final Set<int> scaleOverlayPcs =
+        widget.controller.activeScaleOverlayPitchClasses;
+    final int? scaleOverlayRootPc = widget.controller.activeScaleOverlayRootPc;
     final AppStrings strings = widget.controller.strings;
 
     return LayoutBuilder(
@@ -271,7 +273,8 @@ class _PianoKeyboardVisualizerState extends State<PianoKeyboardVisualizer> {
                               previousVoicing: prevVoicing,
                               chord: chord,
                               preferFlat: preferFlat,
-                              isBasicMode: isBasic,
+                              scaleOverlayPcs: scaleOverlayPcs,
+                              scaleOverlayRootPc: scaleOverlayRootPc,
                             ),
                           ),
                         ),
@@ -289,7 +292,8 @@ class _PianoKeyboardVisualizerState extends State<PianoKeyboardVisualizer> {
 }
 
 /// CustomPainter rendering a crisp dark-mode 2-octave keyboard with exact MIDI
-/// highlights, root/bass differentiation, common-tone rings, and motion vectors.
+/// highlights, root/bass differentiation, common-tone rings, optional improv
+/// scale overlay markers, and motion vectors.
 class PianoKeyboardPainter extends CustomPainter {
   PianoKeyboardPainter({
     required this.startMidi,
@@ -298,7 +302,8 @@ class PianoKeyboardPainter extends CustomPainter {
     required this.previousVoicing,
     required this.chord,
     required this.preferFlat,
-    this.isBasicMode = false,
+    this.scaleOverlayPcs = const <int>{},
+    this.scaleOverlayRootPc,
   });
 
   final int startMidi;
@@ -307,7 +312,8 @@ class PianoKeyboardPainter extends CustomPainter {
   final ChordVoicing? previousVoicing;
   final ChordSpec? chord;
   final bool preferFlat;
-  final bool isBasicMode;
+  final Set<int> scaleOverlayPcs;
+  final int? scaleOverlayRootPc;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -354,14 +360,17 @@ class PianoKeyboardPainter extends CustomPainter {
     // 1. Draw white keys
     for (int i = 0; i < whiteKeys.length; i++) {
       final int midi = whiteKeys[i];
+      final int pc = MidiPitch.pitchClass(midi);
       final double x = i * whiteWidth;
       keyCenterX[midi] = x + whiteWidth / 2;
 
       final bool isActive = activeSet.contains(midi);
       final bool isBass = midi == bassMidi;
-      final bool isRoot = rootPc != null && MidiPitch.pitchClass(midi) == rootPc;
+      final bool isRoot = rootPc != null && pc == rootPc;
       final bool isBassOrRoot = isActive && (isBass || isRoot);
       final bool isCommon = isActive && prevSet.contains(midi);
+      final bool inScaleOverlay = !isActive && scaleOverlayPcs.contains(pc);
+      final bool isScaleRoot = inScaleOverlay && scaleOverlayRootPc == pc;
 
       final RRect keyRect = RRect.fromRectAndCorners(
         Rect.fromLTWH(x + 1, keyTop, whiteWidth - 2, keyHeight - 1),
@@ -371,9 +380,12 @@ class PianoKeyboardPainter extends CustomPainter {
 
       final Color fillColor;
       if (isBassOrRoot) {
-        fillColor = AppDarkTheme.rootNoteAccent(isPiano: true).withValues(alpha: 0.90);
+        fillColor =
+            AppDarkTheme.rootNoteAccent(isPiano: true).withValues(alpha: 0.90);
       } else if (isActive) {
         fillColor = AppDarkTheme.pelicanPink.withValues(alpha: 0.85);
+      } else if (inScaleOverlay) {
+        fillColor = const Color(0xFF282B36);
       } else {
         fillColor = const Color(0xFF23232C);
       }
@@ -388,10 +400,14 @@ class PianoKeyboardPainter extends CustomPainter {
       );
 
       // Subtle C-octave guide label on inactive C keys
-      if (!isActive && MidiPitch.pitchClass(midi) == 0) {
+      if (!isActive && pc == 0) {
         _drawCenteredText(
           canvas,
-          MidiPitch.midiLabel(midi, preferFlat: preferFlat, includeMidiNumber: false),
+          MidiPitch.midiLabel(
+            midi,
+            preferFlat: preferFlat,
+            includeMidiNumber: false,
+          ),
           Offset(x + whiteWidth / 2, keyTop + keyHeight - 16),
           const TextStyle(
             color: AppDarkTheme.textMuted,
@@ -399,6 +415,31 @@ class PianoKeyboardPainter extends CustomPainter {
             fontWeight: FontWeight.w600,
           ),
         );
+      }
+
+      // Optional improv scale overlay dot on inactive white keys
+      if (inScaleOverlay) {
+        final Offset dotCenter = Offset(
+          x + whiteWidth / 2,
+          keyTop + keyHeight - (pc == 0 ? 32 : 18),
+        );
+        canvas.drawCircle(
+          dotCenter,
+          isScaleRoot ? 5.2 : 3.8,
+          Paint()
+            ..color = AppDarkTheme.subdominantColor
+                .withValues(alpha: isScaleRoot ? 0.92 : 0.65),
+        );
+        if (isScaleRoot) {
+          canvas.drawCircle(
+            dotCenter,
+            7.2,
+            Paint()
+              ..color = AppDarkTheme.subdominantColor.withValues(alpha: 0.45)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.4,
+          );
+        }
       }
 
       if (isActive) {
@@ -421,14 +462,17 @@ class PianoKeyboardPainter extends CustomPainter {
       if (prevWhiteIdx < 0) {
         continue;
       }
+      final int pc = MidiPitch.pitchClass(midi);
       final double centerX = (prevWhiteIdx + 1) * whiteWidth;
       keyCenterX[midi] = centerX;
 
       final bool isActive = activeSet.contains(midi);
       final bool isBass = midi == bassMidi;
-      final bool isRoot = rootPc != null && MidiPitch.pitchClass(midi) == rootPc;
+      final bool isRoot = rootPc != null && pc == rootPc;
       final bool isBassOrRoot = isActive && (isBass || isRoot);
       final bool isCommon = isActive && prevSet.contains(midi);
+      final bool inScaleOverlay = !isActive && scaleOverlayPcs.contains(pc);
+      final bool isScaleRoot = inScaleOverlay && scaleOverlayRootPc == pc;
 
       final RRect blackRect = RRect.fromRectAndCorners(
         Rect.fromLTWH(
@@ -458,6 +502,17 @@ class PianoKeyboardPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.2,
       );
+
+      if (inScaleOverlay) {
+        final Offset dotCenter = Offset(centerX, keyTop + blackHeight - 13);
+        canvas.drawCircle(
+          dotCenter,
+          isScaleRoot ? 4.4 : 3.2,
+          Paint()
+            ..color = AppDarkTheme.subdominantColor
+                .withValues(alpha: isScaleRoot ? 0.95 : 0.72),
+        );
+      }
 
       if (isActive) {
         _drawActiveKeyLabels(
@@ -593,6 +648,10 @@ class PianoKeyboardPainter extends CustomPainter {
         oldDelegate.previousVoicing != previousVoicing ||
         oldDelegate.chord != chord ||
         oldDelegate.preferFlat != preferFlat ||
-        oldDelegate.isBasicMode != isBasicMode;
+        oldDelegate.scaleOverlayRootPc != scaleOverlayRootPc ||
+        !_setsEqual(oldDelegate.scaleOverlayPcs, scaleOverlayPcs);
   }
+
+  static bool _setsEqual(Set<int> a, Set<int> b) =>
+      a.length == b.length && a.containsAll(b);
 }

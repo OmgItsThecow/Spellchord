@@ -322,6 +322,10 @@ class CowdrumsEngine {
     }
   }
 
+  /// Active list of CowDrums grooves including any `assets/presets.json` overlays.
+  static List<CowdrumsGroove> get availableGrooves =>
+      List<CowdrumsGroove>.unmodifiable(_loadedGrooves);
+
   static CowdrumsGroove grooveById(String id) {
     for (final CowdrumsGroove g in _loadedGrooves) {
       if (g.id == id) return g;
@@ -402,8 +406,6 @@ class CowdrumsEngine {
       }
     }
 
-    // Track open hi-hat active tail so CHH chokes OHH just like CowDrums.
-    int? lastOhhStart;
     final List<int> stepStarts = List<int>.generate(totalSteps, (int step) {
       final double sec =
           step * baseStepSec + (step.isOdd ? swingDelaySec : 0.0);
@@ -426,8 +428,6 @@ class CowdrumsEngine {
         }
       }
     }
-    lastOhhStart = null;
-    if (lastOhhStart != null) {} // ignore: dead_code
 
     for (final MapEntry<CowdrumsVoice, List<int>> entry
         in parsedTracks.entries) {

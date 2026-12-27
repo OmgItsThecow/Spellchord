@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:math' as math;
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -19,6 +19,7 @@ import '../core/models/harmonic_function.dart';
 import '../core/models/interval_profile.dart';
 import '../core/models/midi_pitch.dart';
 import '../core/models/scale_mode.dart';
+import '../core/storage/app_settings_storage.dart';
 import '../core/storage/preset_storage.dart';
 
 enum VisualizerMode {
@@ -36,20 +37,43 @@ enum PresetCategory {
 }
 
 /// Central reactive state controller driving harmonic analysis, MIDI voice
-/// leading, modal interchange suggestions, and piano/guitar visualizers.
+/// leading, modal interchange suggestions, improvisation scales, persistence,
+/// and piano/guitar visualizers.
 class ExplorerController extends ChangeNotifier {
   ExplorerController({
     bool loadPersistedPresets = true,
+    bool? loadPersistedSettings,
     bool enableAudio = true,
+    AppLanguage? initialLanguage,
+    File? settingsFileOverride,
   })  : _enableAudio = enableAudio,
-        _audioPlayer = enableAudio ? ChordAudioPlayer() : null {
+        _persistSettings = loadPersistedSettings ?? loadPersistedPresets,
+        _settingsFileOverride = settingsFileOverride,
+        _audioPlayer = enableAudio ? ChordAudioPlayer() : null,
+        _language = initialLanguage ?? _detectSystemLanguage() {
     _progression = _buildPreset('Dream Pop');
     _activePresetName = 'Dream Pop';
+    _cowdrumsGroove = CowdrumsEngine.availableGrooves.first;
+    _cowdrumsKit = _cowdrumsGroove.recommendedKit;
     _recompute();
     if (loadPersistedPresets) {
       _initUserPresets();
     }
+    if (_persistSettings) {
+      _initPersistedSettings();
+    }
     _initLowMemoryDetection();
+  }
+
+  static AppLanguage _detectSystemLanguage() {
+    try {
+      final String code =
+          PlatformDispatcher.instance.locale.languageCode.toLowerCase();
+      if (code == 'es') {
+        return AppLanguage.es;
+      }
+    } catch (_) {}
+    return AppLanguage.en;
   }
 
   static const List<String> presetNames = <String>[
@@ -215,16 +239,18 @@ class ExplorerController extends ChangeNotifier {
 
   List<ChordSpec> _progression = <ChordSpec>[];
   int _selectedChordIndex = 0;
-  final Map<int, int> _chordBeats = <int, int>{};
   int _bpm = 90;
   bool _loopPlayback = false;
   bool _arpeggioMode = false;
   ArpeggioPattern _arpeggioPattern = ArpeggioPattern.up;
   bool _leftHandedFretboard = false;
   bool _showRomanNumerals = true;
+  bool _showScaleOverlay = false;
+  int _activeImprovScaleIndex = 0;
+  bool _showTheoryInspector = false;
   bool _drumsEnabled = false;
-  CowdrumsGroove _cowdrumsGroove = CowdrumsEngine.grooves.first;
-  CowdrumsKit _cowdrumsKit = CowdrumsEngine.grooves.first.recommendedKit;
+  late CowdrumsGroove _cowdrumsGroove;
+  late CowdrumsKit _cowdrumsKit;
   double _drumVolume = 0.72;
   bool _userCustomizedDrumGroove = false;
   bool _lowMemoryMode = false;
@@ -256,22 +282,20 @@ class ExplorerController extends ChangeNotifier {
   List<bool> _guitarStringMask =
       List<bool>.from(GuitarStringMaskPreset.allSix.mask);
   List<GuitarVoicing> _guitarVoicings = <GuitarVoicing>[];
+  List<GuitarVoicing> _candidateGuitarVoicingsForSelected = <GuitarVoicing>[];
 
   final bool _enableAudio;
+  final bool _persistSettings;
+  final File? _settingsFileOverride;
   final ChordAudioPlayer? _audioPlayer;
   bool _soundEnabled = true;
   bool _isPlayingProgression = false;
+  bool _disposed = false;
   Timer? _progressionTimer;
   Timer? _progressionRestartDebounceTimer;
+  Timer? _saveSettingsDebounceTimer;
 
-  String _activeHelpMessage = const AppStrings(AppLanguage.en).defaultHelpPrompt;
-
-  AppLanguage _language = AppLanguage.en;
-  bool _hasDismissedCredits = false;
-  bool _secretRockPrimed = false;
-  bool _secretImprovRevealed = false;
-  bool _hasSelectedLanguage = false;
-  ComplexityMode _complexityMode = ComplexityMode.basic;
+  AppLanguage _language;
 
   static const int _maxHistoryLength = 60;
   final List<_ProgressionSnapshot> _undoStack = <_ProgressionSnapshot>[];
@@ -282,13 +306,216 @@ class ExplorerController extends ChangeNotifier {
   bool get soundEnabled => _soundEnabled;
   bool get isPlayingProgression => _isPlayingProgression;
   AppLanguage get language => _language;
-  bool get hasDismissedCredits => _hasDismissedCredits;
-  bool get isSecretRockPrimed => _secretRockPrimed;
-  bool get isSecretImprovRevealed => _secretImprovRevealed;
+  AppStrings get strings => AppStrings(_language);
   ImprovisationInsightResult? get improvInsight => _improvInsight;
-  bool get hasSelectedLanguage => _hasSelectedLanguage;
   bool get canUndo => _undoStack.isNotEmpty;
   bool get canRedo => _redoStack.isNotEmpty;
+  bool get showScaleOverlay => _showScaleOverlay;
+  int get activeImprovScaleIndex => _activeImprovScaleIndex;
+  bool get showTheoryInspector => _showTheoryInspector;
+
+  List<ImprovisationScaleRecommendation> get allImprovRecommendations {
+    final ImprovisationInsightResult? insight = _improvInsight;
+    if (insight == null) {
+      return const <ImprovisationScaleRecommendation>[];
+    }
+    return <ImprovisationScaleRecommendation>[
+      ...insight.progressionScales,
+      insight.selectedChordScale,
+    ];
+  }
+
+  ImprovisationScaleRecommendation? get activeImprovScaleRecommendation {
+    final List<ImprovisationScaleRecommendation> all = allImprovRecommendations;
+    if (all.isEmpty) {
+      return null;
+    }
+    final int idx = _activeImprovScaleIndex.clamp(0, all.length - 1);
+    return all[idx];
+  }
+
+  Set<int> get activeScaleOverlayPitchClasses {
+    if (!_showScaleOverlay) {
+      return const <int>{};
+    }
+    final ImprovisationScaleRecommendation? rec =
+        activeImprovScaleRecommendation;
+    if (rec == null) {
+      return const <int>{};
+    }
+    return rec.pitchClasses.toSet();
+  }
+
+  int? get activeScaleOverlayRootPc {
+    if (!_showScaleOverlay) {
+      return null;
+    }
+    final ImprovisationScaleRecommendation? rec =
+        activeImprovScaleRecommendation;
+    if (rec == null || rec.pitchClasses.isEmpty) {
+      return null;
+    }
+    return rec.pitchClasses.first;
+  }
+
+  // --- Persistence ---
+
+  Future<void> _initPersistedSettings() async {
+    final AppSettings? s =
+        await AppSettingsStorage.load(fileOverride: _settingsFileOverride);
+    if (_disposed || s == null) {
+      return;
+    }
+    if (s.languageCode == 'es') {
+      _language = AppLanguage.es;
+    } else if (s.languageCode == 'en') {
+      _language = AppLanguage.en;
+    }
+    if (s.visualizerMode == 'guitar') {
+      _visualizerMode = VisualizerMode.guitar;
+    } else if (s.visualizerMode == 'piano') {
+      _visualizerMode = VisualizerMode.piano;
+    }
+    if (s.guitarTuningMidi != null && s.guitarTuningMidi!.isNotEmpty) {
+      _guitarTuningMidi = List<int>.from(s.guitarTuningMidi!);
+    }
+    if (s.guitarStringMask != null &&
+        s.guitarStringMask!.length == _guitarTuningMidi.length) {
+      _guitarStringMask = List<bool>.from(s.guitarStringMask!);
+    } else {
+      _guitarStringMask = List<bool>.filled(_guitarTuningMidi.length, true);
+    }
+    if (s.leftHandedFretboard != null) {
+      _leftHandedFretboard = s.leftHandedFretboard!;
+    }
+    if (s.bpm != null) {
+      _bpm = s.bpm!.clamp(50, 160);
+    }
+    if (s.loopPlayback != null) {
+      _loopPlayback = s.loopPlayback!;
+    }
+    if (s.drumsEnabled != null) {
+      _drumsEnabled = s.drumsEnabled!;
+    }
+    if (s.cowdrumsGrooveId != null) {
+      final CowdrumsGroove restored =
+          CowdrumsEngine.grooveById(s.cowdrumsGrooveId!);
+      _cowdrumsGroove = restored;
+      _cowdrumsKit = restored.recommendedKit;
+      _userCustomizedDrumGroove = true;
+    }
+    if (s.drumVolume != null) {
+      _drumVolume = s.drumVolume!.clamp(0.0, 1.0);
+    }
+    if (s.soundEnabled != null) {
+      _soundEnabled = s.soundEnabled!;
+    }
+    if (s.showRomanNumerals != null) {
+      _showRomanNumerals = s.showRomanNumerals!;
+    }
+    if (s.showScaleOverlay != null) {
+      _showScaleOverlay = s.showScaleOverlay!;
+    }
+    if (s.showTheoryInspector != null) {
+      _showTheoryInspector = s.showTheoryInspector!;
+    }
+    if (s.activeImprovScaleIndex != null) {
+      _activeImprovScaleIndex = s.activeImprovScaleIndex!.clamp(0, 8);
+    }
+    if (s.arpeggioMode != null) {
+      _arpeggioMode = s.arpeggioMode!;
+    }
+    if (s.arpeggioPattern != null) {
+      for (final ArpeggioPattern p in ArpeggioPattern.values) {
+        if (p.name == s.arpeggioPattern) {
+          _arpeggioPattern = p;
+          break;
+        }
+      }
+    }
+    if (s.lastProgression != null && s.lastProgression!.isNotEmpty) {
+      _progression =
+          s.lastProgression!.map((ChordSpec c) => c.copyWith()).toList();
+      _selectedChordIndex = 0;
+      _activePresetName = s.lastActivePresetName;
+    }
+    if (s.isKeyLocked != null) {
+      _isKeyLocked = s.isKeyLocked!;
+    }
+    if (s.lockedKeyTonicPc != null) {
+      _lockedKeyTonicPc = MidiPitch.pitchClass(s.lockedKeyTonicPc!);
+    }
+    if (s.lockedKeyMode != null) {
+      for (final ScaleMode mode in ScaleMode.values) {
+        if (mode.name == s.lockedKeyMode) {
+          _lockedKeyMode = mode;
+          break;
+        }
+      }
+    }
+    _recompute();
+    notifyListeners();
+  }
+
+  AppSettings _snapshotSettings() {
+    return AppSettings(
+      languageCode: _language.name,
+      visualizerMode: _visualizerMode.name,
+      guitarTuningMidi: List<int>.from(_guitarTuningMidi),
+      guitarStringMask: List<bool>.from(_guitarStringMask),
+      leftHandedFretboard: _leftHandedFretboard,
+      bpm: _bpm,
+      loopPlayback: _loopPlayback,
+      drumsEnabled: _drumsEnabled,
+      cowdrumsGrooveId: _cowdrumsGroove.id,
+      drumVolume: _drumVolume,
+      soundEnabled: _soundEnabled,
+      showRomanNumerals: _showRomanNumerals,
+      showScaleOverlay: _showScaleOverlay,
+      showTheoryInspector: _showTheoryInspector,
+      activeImprovScaleIndex: _activeImprovScaleIndex,
+      arpeggioMode: _arpeggioMode,
+      arpeggioPattern: _arpeggioPattern.name,
+      lastProgression:
+          _progression.map((ChordSpec c) => c.copyWith()).toList(),
+      lastActivePresetName: _activePresetName,
+      isKeyLocked: _isKeyLocked,
+      lockedKeyTonicPc: _lockedKeyTonicPc,
+      lockedKeyMode: _lockedKeyMode.name,
+    );
+  }
+
+  void _scheduleSaveSettings() {
+    if (!_persistSettings) {
+      return;
+    }
+    _saveSettingsDebounceTimer?.cancel();
+    _saveSettingsDebounceTimer = Timer(
+      const Duration(milliseconds: 250),
+      () {
+        unawaited(
+          AppSettingsStorage.save(
+            _snapshotSettings(),
+            fileOverride: _settingsFileOverride,
+          ),
+        );
+      },
+    );
+  }
+
+  /// Flushes current preferences immediately to disk (primarily for tests/exit).
+  Future<void> saveSettingsNow() async {
+    if (!_persistSettings) {
+      return;
+    }
+    _saveSettingsDebounceTimer?.cancel();
+    await AppSettingsStorage.save(
+      _snapshotSettings(),
+      fileOverride: _settingsFileOverride,
+    );
+  }
+
+  // --- Undo / Redo ---
 
   _ProgressionSnapshot _captureSnapshot() {
     return _ProgressionSnapshot(
@@ -322,9 +549,10 @@ class ExplorerController extends ChangeNotifier {
     _lockedKeyTonicPc = snapshot.lockedKeyTonicPc;
     _lockedKeyMode = snapshot.lockedKeyMode;
     _recompute();
+    _scheduleSaveSettings();
   }
 
-  /// Reverts the most recent progression or key edit (Windows/Linux Ctrl+Z).
+  /// Reverts the most recent progression or key edit (Ctrl/Cmd+Z).
   bool undo() {
     if (_undoStack.isEmpty) {
       return false;
@@ -332,12 +560,11 @@ class ExplorerController extends ChangeNotifier {
     _redoStack.add(_captureSnapshot());
     final _ProgressionSnapshot previous = _undoStack.removeLast();
     _restoreSnapshot(previous);
-    _activeHelpMessage = strings.undoFeedback;
     notifyListeners();
     return true;
   }
 
-  /// Re-applies the most recently undone edit (Windows/Linux Ctrl+Y).
+  /// Re-applies the most recently undone edit (Ctrl+Y / Ctrl+Shift+Z / Cmd+Shift+Z).
   bool redo() {
     if (_redoStack.isEmpty) {
       return false;
@@ -345,17 +572,19 @@ class ExplorerController extends ChangeNotifier {
     _undoStack.add(_captureSnapshot());
     final _ProgressionSnapshot next = _redoStack.removeLast();
     _restoreSnapshot(next);
-    _activeHelpMessage = strings.redoFeedback;
     notifyListeners();
     return true;
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _progressionTimer?.cancel();
     _progressionTimer = null;
     _progressionRestartDebounceTimer?.cancel();
     _progressionRestartDebounceTimer = null;
+    _saveSettingsDebounceTimer?.cancel();
+    _saveSettingsDebounceTimer = null;
     _audioPlayer?.dispose();
     super.dispose();
   }
@@ -374,7 +603,7 @@ class ExplorerController extends ChangeNotifier {
       stopProgressionPlayback();
       _stopAudio();
     }
-    _activeHelpMessage = strings.soundToggleFeedback(_soundEnabled);
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
@@ -434,6 +663,15 @@ class ExplorerController extends ChangeNotifier {
     );
   }
 
+  /// Returns the beat duration for every chord in the active progression.
+  List<int> allChordBeats() {
+    return List<int>.generate(
+      _progression.length,
+      beatsForChord,
+      growable: false,
+    );
+  }
+
   void stopProgressionPlayback() {
     _progressionTimer?.cancel();
     _progressionTimer = null;
@@ -468,7 +706,7 @@ class ExplorerController extends ChangeNotifier {
       const MethodChannel channel =
           MethodChannel('com.sniffingwizard.spellchord/updater');
       final bool? isLow = await channel.invokeMethod<bool>('isLowRamDevice');
-      if (isLow == true && !_lowMemoryMode) {
+      if (!_disposed && isLow == true && !_lowMemoryMode) {
         _lowMemoryMode = true;
         notifyListeners();
       }
@@ -497,32 +735,34 @@ class ExplorerController extends ChangeNotifier {
     if (_isPlayingProgression) {
       _scheduleProgressionRestart();
     }
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
   void cycleCowdrumsGroove() {
-    final List<CowdrumsGroove> all = CowdrumsEngine.grooves;
-    final int idx = all.indexWhere((CowdrumsGroove g) => g.id == _cowdrumsGroove.id);
+    final List<CowdrumsGroove> all = CowdrumsEngine.availableGrooves;
+    final int idx =
+        all.indexWhere((CowdrumsGroove g) => g.id == _cowdrumsGroove.id);
     final CowdrumsGroove next = all[(idx + 1) % all.length];
-    _cowdrumsGroove = next;
-    _cowdrumsKit = next.recommendedKit;
-    _bpm = next.recommendedBpm.clamp(50, 160);
+    setCowdrumsGroove(next);
+  }
+
+  void setCowdrumsGroove(CowdrumsGroove groove, {bool syncBpm = false}) {
+    _cowdrumsGroove = groove;
+    _cowdrumsKit = groove.recommendedKit;
+    if (syncBpm) {
+      _bpm = groove.recommendedBpm.clamp(50, 160);
+    }
     _userCustomizedDrumGroove = true;
     if (_isPlayingProgression) {
       _scheduleProgressionRestart();
     }
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
-  void setCowdrumsGroove(CowdrumsGroove groove) {
-    _cowdrumsGroove = groove;
-    _cowdrumsKit = groove.recommendedKit;
-    _bpm = groove.recommendedBpm.clamp(50, 160);
-    _userCustomizedDrumGroove = true;
-    if (_isPlayingProgression) {
-      _scheduleProgressionRestart();
-    }
-    notifyListeners();
+  void matchGrooveBpm() {
+    setBpm(_cowdrumsGroove.recommendedBpm);
   }
 
   void setDrumVolume(double value) {
@@ -532,10 +772,45 @@ class ExplorerController extends ChangeNotifier {
     if (_isPlayingProgression) {
       _scheduleProgressionRestart(debounced: true);
     }
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
-  int beatsForChord(int index) => _chordBeats[index] ?? 4;
+  int beatsForChord(int index) {
+    if (index < 0 || index >= _progression.length) {
+      return ChordSpec.defaultBeats;
+    }
+    return _progression[index].beats;
+  }
+
+  void setChordBeats(int index, int beats) {
+    if (index < 0 || index >= _progression.length) return;
+    final int normalized = ChordSpec.normalizeBeats(beats);
+    if (_progression[index].beats == normalized) return;
+    _pushUndoSnapshot();
+    _progression[index] = _progression[index].copyWith(beats: normalized);
+    _activePresetName = null;
+    if (_isPlayingProgression) {
+      _scheduleProgressionRestart();
+    }
+    _scheduleSaveSettings();
+    notifyListeners();
+  }
+
+  /// Cycles chord duration through 4 -> 2 -> 1 -> 8 -> 4 beats.
+  void cycleChordBeats(int index) {
+    if (index < 0 || index >= _progression.length) return;
+    final int current = _progression[index].beats;
+    final int next = switch (current) {
+      4 => 2,
+      2 => 1,
+      1 => 8,
+      _ => 4,
+    };
+    setChordBeats(index, next);
+  }
+
+  void toggleChordBeats(int index) => cycleChordBeats(index);
 
   void setBpm(int value) {
     final int clamped = value.clamp(50, 160);
@@ -544,6 +819,7 @@ class ExplorerController extends ChangeNotifier {
     if (_isPlayingProgression) {
       _scheduleProgressionRestart(debounced: true);
     }
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
@@ -552,6 +828,7 @@ class ExplorerController extends ChangeNotifier {
     if (_isPlayingProgression) {
       _scheduleProgressionRestart();
     }
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
@@ -560,6 +837,7 @@ class ExplorerController extends ChangeNotifier {
     if (_isPlayingProgression) {
       _scheduleProgressionRestart();
     }
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
@@ -571,25 +849,58 @@ class ExplorerController extends ChangeNotifier {
     if (_isPlayingProgression) {
       _scheduleProgressionRestart();
     }
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
   void toggleLeftHandedFretboard() {
     _leftHandedFretboard = !_leftHandedFretboard;
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
   void toggleShowRomanNumerals() {
     _showRomanNumerals = !_showRomanNumerals;
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
-  void toggleChordBeats(int index) {
-    if (index < 0 || index >= _progression.length) return;
-    _chordBeats[index] = beatsForChord(index) == 4 ? 2 : 4;
-    if (_isPlayingProgression) {
-      _scheduleProgressionRestart();
+  void toggleScaleOverlay() {
+    _showScaleOverlay = !_showScaleOverlay;
+    _scheduleSaveSettings();
+    notifyListeners();
+  }
+
+  void selectImprovScale(int index, {bool enableOverlay = true}) {
+    final List<ImprovisationScaleRecommendation> all = allImprovRecommendations;
+    if (all.isEmpty) {
+      return;
     }
+    final int clamped = index.clamp(0, all.length - 1);
+    if (_activeImprovScaleIndex == clamped &&
+        _showScaleOverlay &&
+        enableOverlay) {
+      _showScaleOverlay = false;
+    } else {
+      _activeImprovScaleIndex = clamped;
+      if (enableOverlay) {
+        _showScaleOverlay = true;
+      }
+    }
+    _scheduleSaveSettings();
+    notifyListeners();
+  }
+
+  void toggleTheoryInspector() {
+    _showTheoryInspector = !_showTheoryInspector;
+    _scheduleSaveSettings();
+    notifyListeners();
+  }
+
+  void setShowTheoryInspector(bool show) {
+    if (_showTheoryInspector == show) return;
+    _showTheoryInspector = show;
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
@@ -638,11 +949,7 @@ class ExplorerController extends ChangeNotifier {
 
     final bool isGuitar = _visualizerMode == VisualizerMode.guitar;
     final List<List<int>> chordMidiNotes = allActiveVoicingNotes();
-    final List<int> chordBeats = List<int>.generate(
-      _progression.length,
-      beatsForChord,
-      growable: false,
-    );
+    final List<int> chordBeats = allChordBeats();
 
     unawaited(
       audioPlayer.playProgression(
@@ -687,86 +994,16 @@ class ExplorerController extends ChangeNotifier {
     _startProgressionPlayback();
   }
 
-  void dismissCredits({bool secretRockTap = false}) {
-    if (secretRockTap) {
-      _secretRockPrimed = true;
-    }
-    if (_hasDismissedCredits) {
-      return;
-    }
-    _hasDismissedCredits = true;
-    notifyListeners();
-  }
-
-  ComplexityMode get complexityMode => _complexityMode;
-  bool get isBasicMode => _complexityMode == ComplexityMode.basic;
-  AppStrings get strings => AppStrings(_language);
-
-  String get activeHelpMessage => _activeHelpMessage;
-
-  void setHelpMessage(String message) {
-    if (_activeHelpMessage == message) {
-      return;
-    }
-    _activeHelpMessage = message;
-    notifyListeners();
-  }
-
-  void selectLanguage(
-    AppLanguage lang, {
-    ComplexityMode? initialMode,
-  }) {
+  void setLanguage(AppLanguage lang) {
+    if (_language == lang) return;
     _language = lang;
-    if (initialMode != null) {
-      _complexityMode = initialMode;
-      if (_complexityMode == ComplexityMode.basic) {
-        _normalizeBasicState();
-      }
-    }
-    _hasSelectedLanguage = true;
-    _activeHelpMessage = AppStrings(lang).defaultHelpPrompt;
-    _recompute();
+    _recomputeSelectionDetails();
+    _scheduleSaveSettings();
     notifyListeners();
   }
-
 
   void toggleLanguage() {
-    _language =
-        _language == AppLanguage.en ? AppLanguage.es : AppLanguage.en;
-    _activeHelpMessage = AppStrings(_language).defaultHelpPrompt;
-    _recomputeSelectionDetails();
-    notifyListeners();
-  }
-
-  void setComplexityMode(ComplexityMode mode) {
-    if (_complexityMode == mode) {
-      return;
-    }
-    _complexityMode = mode;
-    if (mode == ComplexityMode.basic) {
-      _normalizeBasicState();
-      _activeHelpMessage = strings.switchToBasicTip;
-    } else {
-      _activeHelpMessage = strings.switchToAdvancedTip;
-    }
-    _recompute();
-    notifyListeners();
-  }
-
-  void toggleComplexityMode() {
-    setComplexityMode(
-      isBasicMode ? ComplexityMode.advanced : ComplexityMode.basic,
-    );
-  }
-
-  void _normalizeBasicState() {
-    if (_isKeyLocked &&
-        _lockedKeyMode != ScaleMode.ionian &&
-        _lockedKeyMode != ScaleMode.aeolian) {
-      _lockedKeyMode =
-          _lockedKeyMode.isMinorFamily ? ScaleMode.aeolian : ScaleMode.ionian;
-    }
-    _modalFilterMode = null;
+    setLanguage(_language == AppLanguage.en ? AppLanguage.es : AppLanguage.en);
   }
 
   List<ChordSpec> get progression => List<ChordSpec>.unmodifiable(_progression);
@@ -842,6 +1079,17 @@ class ExplorerController extends ChangeNotifier {
   List<bool> get guitarStringMask => List<bool>.unmodifiable(_guitarStringMask);
   List<GuitarVoicing> get guitarVoicings =>
       List<GuitarVoicing>.unmodifiable(_guitarVoicings);
+  List<GuitarVoicing> get candidateGuitarVoicingsForSelected =>
+      List<GuitarVoicing>.unmodifiable(_candidateGuitarVoicingsForSelected);
+
+  int get selectedGuitarVoicingPositionIndex {
+    final ChordSpec? current = selectedChord;
+    final int count = _candidateGuitarVoicingsForSelected.length;
+    if (current == null || count <= 0) {
+      return 0;
+    }
+    return current.guitarVoicingIndex % count;
+  }
 
   GuitarVoicing? get selectedGuitarVoicing =>
       (_selectedChordIndex >= 0 && _selectedChordIndex < _guitarVoicings.length)
@@ -868,7 +1116,7 @@ class ExplorerController extends ChangeNotifier {
   Future<void> _initUserPresets() async {
     final Map<String, List<ChordSpec>> loaded =
         await PresetStorage.loadUserPresets();
-    if (loaded.isEmpty) {
+    if (_disposed || loaded.isEmpty) {
       return;
     }
     _userPresets
@@ -901,6 +1149,7 @@ class ExplorerController extends ChangeNotifier {
     _activePresetName = null;
     _selectedChordIndex = _progression.length - 1;
     _recompute();
+    _scheduleSaveSettings();
     notifyListeners();
     playSelectedChord();
   }
@@ -915,6 +1164,7 @@ class ExplorerController extends ChangeNotifier {
     _activePresetName = null;
     _selectedChordIndex = index;
     _recompute();
+    _scheduleSaveSettings();
     notifyListeners();
     playSelectedChord();
   }
@@ -932,6 +1182,7 @@ class ExplorerController extends ChangeNotifier {
     _activePresetName = null;
     _selectedChordIndex = index + 1;
     _recompute();
+    _scheduleSaveSettings();
     notifyListeners();
     playSelectedChord();
   }
@@ -966,10 +1217,12 @@ class ExplorerController extends ChangeNotifier {
       seventh: nextSeventh,
       clearManualInversion: true,
       voicingVariantIndex: 0,
+      guitarVoicingIndex: 0,
     );
     _activePresetName = null;
     _selectedChordIndex = index;
     _recompute();
+    _scheduleSaveSettings();
     notifyListeners();
     playSelectedChord();
   }
@@ -994,6 +1247,7 @@ class ExplorerController extends ChangeNotifier {
     _activePresetName = null;
     _selectedChordIndex = index;
     _recompute();
+    _scheduleSaveSettings();
     notifyListeners();
     playSelectedChord();
   }
@@ -1009,6 +1263,7 @@ class ExplorerController extends ChangeNotifier {
       _selectedChordIndex = _progression.length - 1;
     }
     _recompute();
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
@@ -1026,39 +1281,7 @@ class ExplorerController extends ChangeNotifier {
     _activePresetName = null;
     _selectedChordIndex = newIndex;
     _recompute();
-    notifyListeners();
-  }
-
-  /// Randomly reorders the chords in the active progression (Advanced Mode).
-  void shuffleProgression({math.Random? random}) {
-    if (_progression.length <= 1) {
-      return;
-    }
-    stopProgressionPlayback();
-    _pushUndoSnapshot();
-
-    final math.Random rng = random ?? math.Random();
-    final List<String> originalIds =
-        _progression.map((ChordSpec c) => c.id).toList(growable: false);
-
-    // Ensure the shuffled order actually differs from the previous order.
-    for (int attempt = 0; attempt < 6; attempt++) {
-      _progression.shuffle(rng);
-      bool changed = false;
-      for (int i = 0; i < _progression.length; i++) {
-        if (_progression[i].id != originalIds[i]) {
-          changed = true;
-          break;
-        }
-      }
-      if (changed) {
-        break;
-      }
-    }
-
-    _activePresetName = null;
-    _selectedChordIndex = 0;
-    _recompute();
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
@@ -1080,6 +1303,7 @@ class ExplorerController extends ChangeNotifier {
     _selectedChordIndex = 0;
     _isKeyLocked = false;
     _recompute();
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
@@ -1092,13 +1316,7 @@ class ExplorerController extends ChangeNotifier {
     _userPresets[trimmed] =
         _progression.map((ChordSpec c) => c.copyWith()).toList();
     _activePresetName = trimmed;
-    if (_secretRockPrimed && !_secretImprovRevealed) {
-      _secretImprovRevealed = true;
-      _recomputeSelectionDetails();
-      _activeHelpMessage = strings.secretUnlockedBanner(trimmed);
-    } else {
-      _activeHelpMessage = strings.presetSavedFeedback(trimmed);
-    }
+    _scheduleSaveSettings();
     notifyListeners();
     if (persist) {
       await PresetStorage.saveUserPresets(_userPresets);
@@ -1114,14 +1332,14 @@ class ExplorerController extends ChangeNotifier {
     if (_activePresetName == name) {
       _activePresetName = null;
     }
-    _activeHelpMessage = strings.presetDeletedFeedback(name);
+    _scheduleSaveSettings();
     notifyListeners();
     if (persist) {
       await PresetStorage.saveUserPresets(_userPresets);
     }
   }
 
-  // --- Inversion & Voice Leading Overrides ---
+  // --- Inversion, Voice Leading & Guitar Shape Overrides ---
 
   void setManualInversion(int chordIndex, int? inversionIndex) {
     if (chordIndex < 0 || chordIndex >= _progression.length) {
@@ -1130,15 +1348,21 @@ class ExplorerController extends ChangeNotifier {
     _pushUndoSnapshot();
     final ChordSpec current = _progression[chordIndex];
     _progression[chordIndex] = inversionIndex == null
-        ? current.copyWith(clearManualInversion: true, voicingVariantIndex: 0)
+        ? current.copyWith(
+            clearManualInversion: true,
+            voicingVariantIndex: 0,
+            guitarVoicingIndex: 0,
+          )
         : current.copyWith(
             manualInversion:
                 ((inversionIndex % current.inversionCount) +
                         current.inversionCount) %
                     current.inversionCount,
             voicingVariantIndex: 0,
+            guitarVoicingIndex: 0,
           );
     _recompute();
+    _scheduleSaveSettings();
     notifyListeners();
     if (chordIndex == _selectedChordIndex) {
       playSelectedChord();
@@ -1159,6 +1383,33 @@ class ExplorerController extends ChangeNotifier {
     setManualInversion(chordIndex, nextInv);
   }
 
+  /// Cycles alternate playable guitar fretboard shapes/positions for [chordIndex].
+  void stepGuitarVoicing(int chordIndex, int delta) {
+    if (chordIndex < 0 || chordIndex >= _progression.length) {
+      return;
+    }
+    final List<GuitarVoicing> candidates = chordIndex == _selectedChordIndex
+        ? _candidateGuitarVoicingsForSelected
+        : _candidatesForGuitarChord(chordIndex);
+    if (candidates.length <= 1) {
+      return;
+    }
+    _pushUndoSnapshot();
+    final ChordSpec current = _progression[chordIndex];
+    final int count = candidates.length;
+    final int nextIdx =
+        (((current.guitarVoicingIndex % count) + delta) % count + count) %
+            count;
+    _progression[chordIndex] = current.copyWith(guitarVoicingIndex: nextIdx);
+    _recomputeGuitarVoicings();
+    _recomputeSelectionDetails();
+    _scheduleSaveSettings();
+    notifyListeners();
+    if (chordIndex == _selectedChordIndex) {
+      playSelectedChord();
+    }
+  }
+
   void cycleVoicingVariant(int chordIndex) {
     if (chordIndex < 0 || chordIndex >= _progression.length) {
       return;
@@ -1171,6 +1422,7 @@ class ExplorerController extends ChangeNotifier {
     final int nextVariant = (current.voicingVariantIndex + 1) % totalAvailable;
     _progression[chordIndex] = current.copyWith(voicingVariantIndex: nextVariant);
     _recompute();
+    _scheduleSaveSettings();
     notifyListeners();
     if (chordIndex == _selectedChordIndex) {
       playSelectedChord();
@@ -1183,9 +1435,11 @@ class ExplorerController extends ChangeNotifier {
       _progression[i] = _progression[i].copyWith(
         clearManualInversion: true,
         voicingVariantIndex: 0,
+        guitarVoicingIndex: 0,
       );
     }
     _recompute();
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
@@ -1200,6 +1454,7 @@ class ExplorerController extends ChangeNotifier {
       _isKeyLocked = false;
     }
     _recompute();
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
@@ -1223,6 +1478,7 @@ class ExplorerController extends ChangeNotifier {
     _lockedKeyMode = mode;
     _isKeyLocked = true;
     _recompute();
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
@@ -1391,10 +1647,14 @@ class ExplorerController extends ChangeNotifier {
     final ChordSpec old = _progression[_selectedChordIndex];
     _progression[_selectedChordIndex] = suggestion.chord.copyWith(
       id: old.id,
+      beats: old.beats,
       clearManualInversion: true,
       voicingVariantIndex: 0,
+      guitarVoicingIndex: 0,
     );
+    _activePresetName = null;
     _recompute();
+    _scheduleSaveSettings();
     notifyListeners();
     playSelectedChord();
   }
@@ -1411,6 +1671,7 @@ class ExplorerController extends ChangeNotifier {
       return;
     }
     _visualizerMode = mode;
+    _scheduleSaveSettings();
     notifyListeners();
     if (_isPlayingProgression) {
       _scheduleProgressionRestart();
@@ -1425,6 +1686,8 @@ class ExplorerController extends ChangeNotifier {
     }
     _guitarStringMask[stringIndex] = !_guitarStringMask[stringIndex];
     _recomputeGuitarVoicings();
+    _recomputeSelectionDetails();
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
@@ -1438,6 +1701,8 @@ class ExplorerController extends ChangeNotifier {
       _guitarStringMask = List<bool>.from(mask);
     }
     _recomputeGuitarVoicings();
+    _recomputeSelectionDetails();
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
@@ -1448,6 +1713,8 @@ class ExplorerController extends ChangeNotifier {
           List<bool>.filled(_guitarTuningMidi.length, true);
     }
     _recomputeGuitarVoicings();
+    _recomputeSelectionDetails();
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
@@ -1459,6 +1726,8 @@ class ExplorerController extends ChangeNotifier {
       _guitarTuningMidi[stringIndex] + deltaSemitones,
     );
     _recomputeGuitarVoicings();
+    _recomputeSelectionDetails();
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
@@ -1488,11 +1757,37 @@ class ExplorerController extends ChangeNotifier {
     );
   }
 
+  List<GuitarVoicing> _candidatesForGuitarChord(int index) {
+    if (index < 0 || index >= _progression.length) {
+      return const <GuitarVoicing>[];
+    }
+    final ChordSpec chord = _progression[index];
+    final int? forcedInv = chord.manualInversion ??
+        (index < _pianoVoicings.length
+            ? _pianoVoicings[index].inversionIndex
+            : null);
+    final List<int>? prevGuitarMidi =
+        (index > 0 && (index - 1) < _guitarVoicings.length)
+            ? _guitarVoicings[index - 1].activeMidiPitches
+            : null;
+    return GuitarVoicingSolver.solveChordCandidates(
+      chord: chord,
+      openStringMidi: _guitarTuningMidi,
+      stringMask: _guitarStringMask,
+      targetInversion: forcedInv,
+      previousGuitarMidi:
+          prevGuitarMidi != null && prevGuitarMidi.isNotEmpty
+              ? prevGuitarMidi
+              : null,
+    );
+  }
+
   void _recomputeSelectionDetails() {
     final ChordSpec? current = selectedChord;
     if (current == null) {
       _candidateInversionsForSelected = <ChordVoicing>[];
       _allRankedForSelected = <ChordVoicing>[];
+      _candidateGuitarVoicingsForSelected = <GuitarVoicing>[];
       _modalSuggestionsForSelected = <BorrowedChordSuggestion>[];
       _improvInsight = ImprovisationScaleEngine.analyze(
         progression: _progression,
@@ -1516,6 +1811,8 @@ class ExplorerController extends ChangeNotifier {
       previousMidi: prevMidi,
       forcedInversion: current.manualInversion,
     );
+    _candidateGuitarVoicingsForSelected =
+        _candidatesForGuitarChord(_selectedChordIndex);
 
     _modalSuggestionsForSelected =
         ModalInterchangeExplorer.exploreBorrowedChords(

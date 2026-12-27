@@ -25,7 +25,6 @@ class ModalInterchangePanel extends StatelessWidget {
     final ChordSpec? selected = controller.selectedChord;
     final ScaleMode activeKeyMode = controller.activeKeyMode;
     final bool preferFlat = controller.preferFlats;
-    final bool isBasic = controller.isBasicMode;
     final AppStrings strings = controller.strings;
 
     final String keyName = MidiPitch.pitchClassName(
@@ -37,11 +36,8 @@ class ModalInterchangePanel extends StatelessWidget {
         .where((ScaleMode m) => m != activeKeyMode)
         .toList();
 
-    final List<BorrowedChordSuggestion> allSuggestions =
+    final List<BorrowedChordSuggestion> displayedSuggestions =
         controller.modalSuggestionsForSelected;
-    final List<BorrowedChordSuggestion> displayedSuggestions = isBasic
-        ? allSuggestions.take(3).toList()
-        : allSuggestions;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -63,9 +59,7 @@ class ModalInterchangePanel extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  isBasic
-                      ? strings.modalInterchangeBasicTitle
-                      : strings.modalInterchangeTitle,
+                  strings.modalInterchangeTitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -79,7 +73,7 @@ class ModalInterchangePanel extends StatelessWidget {
               if (selected != null) ...<Widget>[
                 const SizedBox(width: 8),
                 Text(
-                  'vs $keyName ${isBasic ? strings.basicScaleLabel(activeKeyMode) : activeKeyMode.shortLabel}',
+                  'vs $keyName ${activeKeyMode.shortLabel}',
                   style: const TextStyle(
                     color: AppDarkTheme.borrowedColor,
                     fontSize: 11,
@@ -89,63 +83,49 @@ class ModalInterchangePanel extends StatelessWidget {
               ],
             ],
           ),
-          const SizedBox(height: 10),
-
-          if (isBasic)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Text(
-                strings.basicModalGuide,
-                style: const TextStyle(
-                  color: AppDarkTheme.textSecondary,
-                  fontSize: 12,
-                ),
-              ),
-            )
-          else ...<Widget>[
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                strings.advancedModalGuide,
-                style: const TextStyle(
-                  color: AppDarkTheme.textSecondary,
-                  fontSize: 12,
-                ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              strings.advancedModalGuide,
+              style: const TextStyle(
+                color: AppDarkTheme.textSecondary,
+                fontSize: 12,
               ),
             ),
-            // Parallel mode filter chips (Advanced Mode only)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: <Widget>[
-                  ExplainedControl(
-                    controller: controller,
-                    explanation: strings.allModesTip,
-                    child: _ModeFilterChip(
-                      label: strings.allParallelModesLabel,
-                      selected: controller.modalFilterMode == null,
-                      onTap: () => controller.setModalFilter(null),
-                    ),
+          ),
+          // Parallel mode filter chips
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: <Widget>[
+                ExplainedControl(
+                  controller: controller,
+                  explanation: strings.allModesTip,
+                  child: _ModeFilterChip(
+                    label: strings.allParallelModesLabel,
+                    selected: controller.modalFilterMode == null,
+                    onTap: () => controller.setModalFilter(null),
                   ),
-                  ...filterModes.map(
-                    (ScaleMode m) => Padding(
-                      padding: const EdgeInsets.only(left: 6),
-                      child: ExplainedControl(
-                        controller: controller,
-                        explanation: strings.modeFilterTip(m),
-                        child: _ModeFilterChip(
-                          label: m.shortLabel,
-                          selected: controller.modalFilterMode == m,
-                          onTap: () => controller.setModalFilter(m),
-                        ),
+                ),
+                ...filterModes.map(
+                  (ScaleMode m) => Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: ExplainedControl(
+                      controller: controller,
+                      explanation: strings.modeFilterTip(m),
+                      child: _ModeFilterChip(
+                        label: m.shortLabel,
+                        selected: controller.modalFilterMode == m,
+                        onTap: () => controller.setModalFilter(m),
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
-          ],
+          ),
+          const SizedBox(height: 10),
 
           // Borrowed chord substitution list
           Expanded(
@@ -225,58 +205,41 @@ class ModalInterchangePanel extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
-                                  if (isBasic)
-                                    Text(
-                                      strings.borrowedFromLabel(item.sourceMode),
-                                      style: const TextStyle(
-                                        color: AppDarkTheme.textPrimary,
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    )
-                                  else
-                                    Wrap(
-                                      spacing: 5,
-                                      runSpacing: 4,
-                                      children: item.allSourceModes
-                                          .map(
-                                            (ScaleMode mode) => Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 6,
-                                                vertical: 2,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: AppDarkTheme.cardSurface,
-                                                borderRadius:
-                                                    BorderRadius.circular(4),
-                                                border: Border.all(
-                                                  color:
-                                                      AppDarkTheme.borderSubtle,
-                                                ),
-                                              ),
-                                              child: Text(
-                                                mode.shortLabel,
-                                                style: const TextStyle(
-                                                  color: AppDarkTheme
-                                                      .textSecondary,
-                                                  fontSize: 11.0,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
+                                  Wrap(
+                                    spacing: 5,
+                                    runSpacing: 4,
+                                    children: item.allSourceModes
+                                        .map(
+                                          (ScaleMode mode) => Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: AppDarkTheme.cardSurface,
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                              border: Border.all(
+                                                color:
+                                                    AppDarkTheme.borderSubtle,
                                               ),
                                             ),
-                                          )
-                                          .toList(),
-                                    ),
+                                            child: Text(
+                                              mode.shortLabel,
+                                              style: const TextStyle(
+                                                color: AppDarkTheme
+                                                    .textSecondary,
+                                                fontSize: 11.0,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        )
+                                        .toList(),
+                                  ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    isBasic
-                                        ? strings.basicInversionMetrics(
-                                            item.commonTonesWithCurrent,
-                                            item.voiceLeadingDistance.round(),
-                                            isFirst: false,
-                                          )
-                                        : '${strings.vlTravelSummary(item.voiceLeadingDistance.round(), item.commonTonesWithCurrent)} · ${item.sourceMode.characteristicNoteDescription}',
+                                    '${strings.vlTravelSummary(item.voiceLeadingDistance.round(), item.commonTonesWithCurrent)} · ${item.sourceMode.characteristicNoteDescription}',
                                     style: const TextStyle(
                                       color: AppDarkTheme.textMuted,
                                       fontSize: 11.5,
@@ -314,9 +277,7 @@ class ModalInterchangePanel extends StatelessWidget {
                                     ),
                                   ),
                                   child: Text(
-                                    isBasic
-                                        ? strings.trySwapLabel
-                                        : strings.substituteLabel,
+                                    strings.substituteLabel,
                                     style: const TextStyle(
                                       color: AppDarkTheme.borrowedColor,
                                       fontSize: 12.0,

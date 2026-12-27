@@ -16,8 +16,8 @@ import 'explained_control.dart';
 import 'key_center_bar.dart';
 import 'progression_fullscreen_sheet.dart';
 
-/// Horizontal interactive timeline of chords adapting between Basic Mode
-/// (note names & plain-language roles) and Advanced Mode (Roman numerals & voicings).
+/// Horizontal interactive timeline of chords with surfaced Play/Loop/BPM/Drums
+/// controls, tappable per-chord beat durations, and Play-Along Fullscreen entry.
 class ProgressionTimeline extends StatefulWidget {
   const ProgressionTimeline({
     super.key,
@@ -66,8 +66,15 @@ class _ProgressionTimelineState extends State<ProgressionTimeline> {
     final List<HarmonicAnalysisResult> analyses = controller.analyses;
     final List<ChordVoicing> voicings = controller.pianoVoicings;
     final bool preferFlat = controller.preferFlats;
-    final bool isBasic = controller.isBasicMode;
+    final bool showTheory = controller.showTheoryInspector;
+    final bool isEs = controller.language == AppLanguage.es;
+    final bool isPiano = controller.visualizerMode == VisualizerMode.piano;
+    final Color primaryAccent = AppDarkTheme.accentFor(isPiano: isPiano);
     final AppStrings strings = controller.strings;
+
+    final Color playAccent = controller.isPlayingProgression
+        ? AppDarkTheme.subdominantColor
+        : AppDarkTheme.borrowedColor;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
@@ -120,108 +127,129 @@ class _ProgressionTimelineState extends State<ProgressionTimeline> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
-                    // Big Split Playback Button: [ Play All / Stop | Mix ]
+                    // Play / Stop
                     ExplainedControl(
                       controller: controller,
                       explanation: strings
                           .playProgressionTip(controller.isPlayingProgression),
-                      child: Container(
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: (controller.isPlayingProgression
-                                  ? AppDarkTheme.subdominantColor
-                                  : AppDarkTheme.borrowedColor)
-                              .withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: (controller.isPlayingProgression
-                                    ? AppDarkTheme.subdominantColor
-                                    : AppDarkTheme.borrowedColor)
-                                .withValues(alpha: 0.55),
+                      child: InkWell(
+                        onTap: controller.togglePlayProgression,
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          height: 36,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: playAccent.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: playAccent.withValues(alpha: 0.55),
+                            ),
                           ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: <Widget>[
-                            InkWell(
-                              onTap: controller.togglePlayProgression,
-                              borderRadius: const BorderRadius.horizontal(
-                                left: Radius.circular(9),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(
+                                controller.isPlayingProgression
+                                    ? Icons.stop_rounded
+                                    : Icons.play_arrow_rounded,
+                                size: 18,
+                                color: playAccent,
                               ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                ),
-                                child: Center(
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: <Widget>[
-                                      Icon(
-                                        controller.isPlayingProgression
-                                            ? Icons.stop_rounded
-                                            : Icons.play_arrow_rounded,
-                                        size: 18,
-                                        color: controller.isPlayingProgression
-                                            ? AppDarkTheme.subdominantColor
-                                            : AppDarkTheme.borrowedColor,
-                                      ),
-                                      const SizedBox(width: 5),
-                                      Text(
-                                        controller.isPlayingProgression
-                                            ? strings.stopPlaybackLabel
-                                            : strings.playAllLabel,
-                                        style: TextStyle(
-                                          color: controller.isPlayingProgression
-                                              ? AppDarkTheme.subdominantColor
-                                              : AppDarkTheme.borrowedColor,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                              const SizedBox(width: 4),
+                              Text(
+                                controller.isPlayingProgression
+                                    ? strings.stopPlaybackLabel
+                                    : strings.playAllLabel,
+                                style: TextStyle(
+                                  color: playAccent,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
-                            ),
-                            Container(
-                              width: 1,
-                              height: 20,
-                              color: AppDarkTheme.borderSubtle,
-                            ),
-                            InkWell(
-                              onTap: () => showMixAccompanimentSheet(
-                                context,
-                                controller,
-                              ),
-                              borderRadius: const BorderRadius.horizontal(
-                                right: Radius.circular(9),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    controller.language == AppLanguage.es
-                                        ? 'Mezcla'
-                                        : 'Mix',
-                                    style: const TextStyle(
-                                      color: AppDarkTheme.textPrimary,
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 6),
 
-                    // Big + Add Chord button
+                    // Loop toggle
+                    ExplainedControl(
+                      controller: controller,
+                      explanation:
+                          isEs ? 'Repetir progresión en bucle' : 'Loop playback',
+                      child: _ToolbarToggleChip(
+                        icon: Icons.repeat_rounded,
+                        selected: controller.loopPlayback,
+                        accent: AppDarkTheme.tonicColor,
+                        onTap: controller.toggleLoopPlayback,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+
+                    // Drums quick toggle
+                    ExplainedControl(
+                      controller: controller,
+                      explanation: isEs
+                          ? 'Activar o silenciar batería nativa'
+                          : 'Toggle native drums',
+                      child: _ToolbarToggleChip(
+                        icon: Icons.album_rounded,
+                        label: isEs ? 'Bat' : 'Drums',
+                        selected: controller.drumsEnabled,
+                        accent: AppDarkTheme.pelicanPink,
+                        onTap: controller.toggleDrumsEnabled,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+
+                    // BPM + Mix button
+                    ExplainedControl(
+                      controller: controller,
+                      explanation: isEs
+                          ? 'Ajustar BPM, ritmo de batería, volumen y arpegio'
+                          : 'Adjust BPM, drum groove, volume, and arpeggio',
+                      child: InkWell(
+                        onTap: () =>
+                            showMixAccompanimentSheet(context, controller),
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          height: 36,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: AppDarkTheme.cardSurface,
+                            borderRadius: BorderRadius.circular(10),
+                            border:
+                                Border.all(color: AppDarkTheme.borderSubtle),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Text(
+                                '${controller.bpm}',
+                                style: const TextStyle(
+                                  color: AppDarkTheme.tonicColor,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                isEs ? 'BPM · Mezcla' : 'BPM · Mix',
+                                style: const TextStyle(
+                                  color: AppDarkTheme.textSecondary,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+
+                    // + Add Chord button
                     ExplainedControl(
                       controller: controller,
                       explanation: strings.addChordTip,
@@ -231,7 +259,6 @@ class _ProgressionTimelineState extends State<ProgressionTimeline> {
                               await showChordBuilderDialog(
                             context: context,
                             strings: strings,
-                            isBasicMode: isBasic,
                             preferFlat: preferFlat,
                           );
                           if (created != null) {
@@ -243,16 +270,10 @@ class _ProgressionTimelineState extends State<ProgressionTimeline> {
                           height: 36,
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           decoration: BoxDecoration(
-                            color: AppDarkTheme.accentFor(
-                              isPiano: controller.visualizerMode ==
-                                  VisualizerMode.piano,
-                            ).withValues(alpha: 0.16),
+                            color: primaryAccent.withValues(alpha: 0.16),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: AppDarkTheme.accentFor(
-                                isPiano: controller.visualizerMode ==
-                                    VisualizerMode.piano,
-                              ).withValues(alpha: 0.55),
+                              color: primaryAccent.withValues(alpha: 0.55),
                             ),
                           ),
                           child: Row(
@@ -261,20 +282,14 @@ class _ProgressionTimelineState extends State<ProgressionTimeline> {
                               Icon(
                                 Icons.add_rounded,
                                 size: 18,
-                                color: AppDarkTheme.accentFor(
-                                  isPiano: controller.visualizerMode ==
-                                      VisualizerMode.piano,
-                                ),
+                                color: primaryAccent,
                               ),
                               const SizedBox(width: 4),
                               Text(
                                 strings.addChordLabel,
                                 style: TextStyle(
-                                  color: AppDarkTheme.accentFor(
-                                    isPiano: controller.visualizerMode ==
-                                        VisualizerMode.piano,
-                                  ),
-                                  fontSize: 13,
+                                  color: primaryAccent,
+                                  fontSize: 12.5,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -283,100 +298,35 @@ class _ProgressionTimelineState extends State<ProgressionTimeline> {
                         ),
                       ),
                     ),
-                    if (WindowsMidiDrag.isSupported) ...<Widget>[
-                      const SizedBox(width: 6),
-                      ExplainedControl(
-                        controller: controller,
-                        explanation: strings.dragProgressionMidiTip,
-                        child: MouseRegion(
-                          cursor: SystemMouseCursors.grab,
-                          child: GestureDetector(
-                            onPanStart: (_) {
-                              final String preset =
-                                  controller.activePresetName ?? 'Progression';
-                              WindowsMidiDrag.startDrag(
-                                chordMidiNotes:
-                                    controller.allActiveVoicingNotes(),
-                                suggestedName: 'Spellchord_$preset',
-                              );
-                            },
-                            child: Container(
-                              height: 36,
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 10),
-                              decoration: BoxDecoration(
-                                color: AppDarkTheme.accentFor(
-                                  isPiano: controller.visualizerMode ==
-                                      VisualizerMode.piano,
-                                ).withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: AppDarkTheme.accentFor(
-                                    isPiano: controller.visualizerMode ==
-                                        VisualizerMode.piano,
-                                  ).withValues(alpha: 0.45),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  Icon(
-                                    Icons.drag_indicator_rounded,
-                                    size: 14,
-                                    color: AppDarkTheme.accentFor(
-                                      isPiano: controller.visualizerMode ==
-                                          VisualizerMode.piano,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    strings.dragProgressionMidiLabel,
-                                    style: TextStyle(
-                                      color: AppDarkTheme.accentFor(
-                                        isPiano: controller.visualizerMode ==
-                                            VisualizerMode.piano,
-                                      ),
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
                     const SizedBox(width: 6),
+
+                    // Play-Along Fullscreen Stage button
                     ExplainedControl(
                       controller: controller,
                       explanation: strings.fullscreenProgressionTip,
-                      child: Tooltip(
-                        message: strings.fullscreenProgressionLabel,
-                        child: InkWell(
-                          onTap: () => showProgressionFullscreenDialog(
-                            context: context,
-                            controller: controller,
-                          ),
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            width: 36,
-                            height: 36,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
+                      child: InkWell(
+                        onTap: () => showProgressionFullscreenDialog(
+                          context: context,
+                          controller: controller,
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          width: 36,
+                          height: 36,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: AppDarkTheme.tonicColor
+                                .withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
                               color: AppDarkTheme.tonicColor
-                                  .withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: AppDarkTheme.tonicColor
-                                    .withValues(alpha: 0.48),
-                              ),
+                                  .withValues(alpha: 0.55),
                             ),
-                            child: const Icon(
-                              Icons.fullscreen_rounded,
-                              size: 18,
-                              color: AppDarkTheme.tonicColor,
-                            ),
+                          ),
+                          child: const Icon(
+                            Icons.fullscreen_rounded,
+                            size: 19,
+                            color: AppDarkTheme.tonicColor,
                           ),
                         ),
                       ),
@@ -391,7 +341,7 @@ class _ProgressionTimelineState extends State<ProgressionTimeline> {
             builder: (BuildContext context, BoxConstraints constraints) {
               final bool isCompact = constraints.maxWidth < 600;
               return SizedBox(
-                height: (isBasic ? 124 : (isCompact ? 158 : 154)) + 12,
+                height: (showTheory ? 156 : 134) + 12,
                 child: Listener(
                   onPointerSignal: _handlePointerSignal,
                   child: Scrollbar(
@@ -424,19 +374,19 @@ class _ProgressionTimelineState extends State<ProgressionTimeline> {
                             mainAxisSize: MainAxisSize.min,
                             children: <Widget>[
                               if (index > 0)
-                                isBasic
-                                    ? const SizedBox(width: 8)
-                                    : _TransitionConnector(
+                                showTheory
+                                    ? _TransitionConnector(
                                         strings: strings,
                                         totalDistance:
                                             voicing.totalSemitoneDistance,
                                         commonTones: voicing.commonToneCount,
                                         isCompact: isCompact,
-                                      ),
+                                      )
+                                    : const SizedBox(width: 8),
                               _ChordCard(
                                 controller: controller,
                                 strings: strings,
-                                isBasicMode: isBasic,
+                                showTheory: showTheory,
                                 isCompact: isCompact,
                                 index: index,
                                 totalCount: progression.length,
@@ -446,12 +396,13 @@ class _ProgressionTimelineState extends State<ProgressionTimeline> {
                                 isSelected: isSelected,
                                 preferFlat: preferFlat,
                                 onSelect: () => controller.selectChord(index),
+                                onCycleBeats: () =>
+                                    controller.cycleChordBeats(index),
                                 onEdit: () async {
                                   final ChordSpec? edited =
                                       await showChordBuilderDialog(
                                     context: context,
                                     strings: strings,
-                                    isBasicMode: isBasic,
                                     initialChord: chord,
                                     preferFlat: preferFlat,
                                   );
@@ -503,11 +454,71 @@ class _ProgressionTimelineState extends State<ProgressionTimeline> {
   }
 }
 
+class _ToolbarToggleChip extends StatelessWidget {
+  const _ToolbarToggleChip({
+    required this.icon,
+    required this.selected,
+    required this.accent,
+    required this.onTap,
+    this.label,
+  });
+
+  final IconData icon;
+  final String? label;
+  final bool selected;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        height: 36,
+        padding: EdgeInsets.symmetric(horizontal: label == null ? 9 : 10),
+        decoration: BoxDecoration(
+          color: selected
+              ? accent.withValues(alpha: 0.18)
+              : AppDarkTheme.cardSurface,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected
+                ? accent.withValues(alpha: 0.65)
+                : AppDarkTheme.borderSubtle,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(
+              icon,
+              size: 16,
+              color: selected ? accent : AppDarkTheme.textSecondary,
+            ),
+            if (label != null) ...<Widget>[
+              const SizedBox(width: 4),
+              Text(
+                label!,
+                style: TextStyle(
+                  color: selected ? accent : AppDarkTheme.textSecondary,
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ChordCard extends StatelessWidget {
   const _ChordCard({
     required this.controller,
     required this.strings,
-    required this.isBasicMode,
+    required this.showTheory,
     required this.isCompact,
     required this.index,
     required this.totalCount,
@@ -517,6 +528,7 @@ class _ChordCard extends StatelessWidget {
     required this.isSelected,
     required this.preferFlat,
     required this.onSelect,
+    required this.onCycleBeats,
     required this.onEdit,
     required this.onDuplicate,
     required this.onNextInversion,
@@ -529,7 +541,7 @@ class _ChordCard extends StatelessWidget {
 
   final ExplorerController controller;
   final AppStrings strings;
-  final bool isBasicMode;
+  final bool showTheory;
   final bool isCompact;
   final int index;
   final int totalCount;
@@ -539,6 +551,7 @@ class _ChordCard extends StatelessWidget {
   final bool isSelected;
   final bool preferFlat;
   final VoidCallback onSelect;
+  final VoidCallback onCycleBeats;
   final VoidCallback onEdit;
   final VoidCallback onDuplicate;
   final VoidCallback onNextInversion;
@@ -580,6 +593,11 @@ class _ChordCard extends StatelessWidget {
         _ctxItem('edit', Icons.edit_rounded, strings.ctxEditChord),
         _ctxItem('play', Icons.play_arrow_rounded, strings.ctxPlayChord),
         _ctxItem('invert', Icons.swap_vert_rounded, strings.ctxNextInversion),
+        _ctxItem(
+          'beats',
+          Icons.schedule_rounded,
+          '${strings.isEs ? "Duración" : "Duration"} (${strings.beatsBadge(chord.beats)})',
+        ),
         const PopupMenuDivider(height: 8),
         if (onFlipQuality != null)
           _ctxItem(
@@ -624,6 +642,9 @@ class _ChordCard extends StatelessWidget {
         break;
       case 'invert':
         onNextInversion();
+        break;
+      case 'beats':
+        onCycleBeats();
         break;
       case 'flip':
         onFlipQuality?.call();
@@ -682,21 +703,20 @@ class _ChordCard extends StatelessWidget {
       activeInversion: voicing.inversionIndex,
     );
 
-    final String roleLabel = isBasicMode
-        ? strings.basicCategoryLabel(analysis.category)
-        : '${analysis.functionLabel} · ${strings.basicCategoryLabel(analysis.category)}';
+    final String roleLabel = showTheory
+        ? '${analysis.functionLabel} · ${strings.basicCategoryLabel(analysis.category)}'
+        : strings.basicCategoryLabel(analysis.category);
 
     return ExplainedControl(
       controller: controller,
       explanation: strings.chordCardTip(displaySymbol, analysis.romanNumeral),
       child: GestureDetector(
         onTap: onSelect,
-        onDoubleTap: onEdit,
         onSecondaryTapDown: (TapDownDetails details) =>
             _showContextMenu(context, details.globalPosition),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
-          width: isCompact ? 132 : 196,
+          width: isCompact ? 142 : 204,
           padding: EdgeInsets.all(isCompact ? 8 : 10),
           decoration: BoxDecoration(
             color:
@@ -710,7 +730,7 @@ class _ChordCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              // Roman numeral, function badge, and Android/touch menu button
+              // Roman numeral, role, beat duration badge, subtle MIDI drag, menu
               Row(
                 children: <Widget>[
                   if (controller.showRomanNumerals) ...<Widget>[
@@ -745,6 +765,45 @@ class _ChordCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 4),
+                  // Tappable per-chord beats badge (4b -> 2b -> 1b -> 8b)
+                  ExplainedControl(
+                    controller: controller,
+                    explanation: strings.chordDurationTip,
+                    child: InkWell(
+                      key: ValueKey<String>('chord_beats_$index'),
+                      onTap: onCycleBeats,
+                      borderRadius: BorderRadius.circular(5),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: chord.beats != ChordSpec.defaultBeats
+                              ? AppDarkTheme.tonicColor.withValues(alpha: 0.18)
+                              : AppDarkTheme.bgWorkspace,
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(
+                            color: chord.beats != ChordSpec.defaultBeats
+                                ? AppDarkTheme.tonicColor
+                                    .withValues(alpha: 0.55)
+                                : AppDarkTheme.borderSubtle,
+                          ),
+                        ),
+                        child: Text(
+                          strings.beatsBadge(chord.beats),
+                          style: TextStyle(
+                            color: chord.beats != ChordSpec.defaultBeats
+                                ? AppDarkTheme.tonicColor
+                                : AppDarkTheme.textSecondary,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                   if (WindowsMidiDrag.isSupported)
                     ExplainedControl(
                       controller: controller,
@@ -758,7 +817,9 @@ class _ChordCard extends StatelessWidget {
                             if (notes.isNotEmpty) {
                               WindowsMidiDrag.startDrag(
                                 chordMidiNotes: <List<int>>[notes],
-                                suggestedName: 'Spellchord_$displaySymbol',
+                                suggestedName: 'CowChord_$displaySymbol',
+                                bpm: controller.bpm,
+                                chordBeats: <int>[chord.beats],
                               );
                             }
                           },
@@ -766,8 +827,8 @@ class _ChordCard extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 2),
                             child: Icon(
                               Icons.drag_indicator_rounded,
-                              size: isCompact ? 14 : 15,
-                              color: AppDarkTheme.textSecondary,
+                              size: isCompact ? 13 : 14,
+                              color: AppDarkTheme.textMuted,
                             ),
                           ),
                         ),
@@ -799,15 +860,19 @@ class _ChordCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: <Widget>[
                   Expanded(
-                    child: Text(
-                      displaySymbol,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: AppDarkTheme.textPrimary,
-                        fontSize: isCompact ? 16 : 19,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.3,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onDoubleTap: onEdit,
+                      child: Text(
+                        displaySymbol,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppDarkTheme.textPrimary,
+                          fontSize: isCompact ? 16 : 19,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.3,
+                        ),
                       ),
                     ),
                   ),
@@ -841,8 +906,8 @@ class _ChordCard extends StatelessWidget {
               ),
               const Spacer(),
 
-              // Inversion badge (Advanced Mode)
-              if (!isBasicMode) ...<Widget>[
+              // Inversion badge (shown in Theory Inspector mode)
+              if (showTheory) ...<Widget>[
                 Row(
                   children: <Widget>[
                     Flexible(
@@ -883,7 +948,7 @@ class _ChordCard extends StatelessWidget {
                 SizedBox(height: isCompact ? 4 : 6),
               ],
 
-              // Note names (Basic: pitch class, Advanced: note + octave, never raw MIDI)
+              // Note names (pitch class by default; note+octave in Theory Inspector)
               Wrap(
                 spacing: isCompact ? 3 : 4,
                 runSpacing: isCompact ? 2 : 3,
@@ -902,23 +967,21 @@ class _ChordCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
-                        isBasicMode
-                            ? MidiPitch.pitchClassName(
-                                MidiPitch.pitchClass(voicing.midiNotes[i]),
-                                preferFlat: preferFlat,
-                              )
-                            : MidiPitch.midiLabel(
+                        showTheory
+                            ? MidiPitch.midiLabel(
                                 voicing.midiNotes[i],
                                 preferFlat: preferFlat,
                                 includeMidiNumber: false,
+                              )
+                            : MidiPitch.pitchClassName(
+                                MidiPitch.pitchClass(voicing.midiNotes[i]),
+                                preferFlat: preferFlat,
                               ),
                         style: TextStyle(
                           color: i == 0
                               ? AppDarkTheme.rootNoteAccent(isPiano: isPiano)
                               : upperNoteColor,
-                          fontSize: isCompact
-                              ? (isBasicMode ? 10.5 : 10.0)
-                              : (isBasicMode ? 11.5 : 10.5),
+                          fontSize: isCompact ? 10.2 : 11.0,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -992,7 +1055,6 @@ class _TransitionConnector extends StatelessWidget {
     );
   }
 }
-
 
 class _TinyIconButton extends StatelessWidget {
   const _TinyIconButton({

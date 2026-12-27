@@ -1,7 +1,12 @@
+import 'dart:io';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../../core/audio/chord_synthesizer.dart';
+import '../../core/audio/cowdrums_engine.dart';
+import '../../core/audio/midi_exporter.dart';
+import '../../core/audio/windows_midi_drag.dart';
 import '../../core/localization/app_strings.dart';
 import '../../core/models/midi_pitch.dart';
 import '../../core/models/scale_mode.dart';
@@ -13,7 +18,7 @@ import 'glossary_sheet.dart';
 import 'save_preset_dialog.dart';
 
 /// Opens the Mix & Accompaniment options sheet (Play All/Stop, BPM, Loop,
-/// Arpeggio mode, and Arpeggio style).
+/// simplified Arpeggio controls, and CowDrums groove picker + volume).
 void showMixAccompanimentSheet(
   BuildContext context,
   ExplorerController controller,
@@ -35,6 +40,8 @@ void showMixAccompanimentSheet(
           final Color playAccent = isPlaying
               ? AppDarkTheme.subdominantColor
               : AppDarkTheme.borrowedColor;
+          final List<CowdrumsGroove> grooves = CowdrumsEngine.availableGrooves;
+          final CowdrumsGroove activeGroove = controller.cowdrumsGroove;
           return SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
@@ -126,39 +133,37 @@ void showMixAccompanimentSheet(
                     value: controller.arpeggioMode,
                     onChanged: (_) => controller.toggleArpeggioMode(),
                   ),
-                  ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      isEs ? 'Estilo de arpegio' : 'Arpeggio style',
-                      style: const TextStyle(color: AppDarkTheme.textPrimary),
-                    ),
-                    trailing: OutlinedButton(
-                      onPressed: () {
-                        final List<ArpeggioPattern> values =
-                            ArpeggioPattern.values;
-                        final int nextIndex =
-                            (values.indexOf(controller.arpeggioPattern) + 1) %
-                                values.length;
-                        controller.setArpeggioPattern(values[nextIndex]);
-                      },
-                      child: Text(
-                        switch (controller.arpeggioPattern) {
-                          ArpeggioPattern.up => isEs ? 'Subiendo' : 'Up',
-                          ArpeggioPattern.down => isEs ? 'Bajando' : 'Down',
-                          ArpeggioPattern.upDown =>
-                            isEs ? 'Sube-Baja' : 'Up-Down',
-                          ArpeggioPattern.downUp =>
-                            isEs ? 'Baja-Sube' : 'Down-Up',
-                          ArpeggioPattern.upUp => isEs ? 'Sube-Sube' : 'Up-Up',
-                          ArpeggioPattern.downDown =>
-                            isEs ? 'Baja-Baja' : 'Down-Down',
-                          ArpeggioPattern.random =>
-                            isEs ? 'Aleatorio' : 'Random',
+                  if (controller.arpeggioMode)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        isEs ? 'Estilo de arpegio' : 'Arpeggio style',
+                        style: const TextStyle(color: AppDarkTheme.textPrimary),
+                      ),
+                      trailing: OutlinedButton(
+                        onPressed: () {
+                          final List<ArpeggioPattern> values =
+                              ArpeggioPattern.values;
+                          final int nextIndex =
+                              (values.indexOf(controller.arpeggioPattern) + 1) %
+                                  values.length;
+                          controller.setArpeggioPattern(values[nextIndex]);
                         },
+                        child: Text(
+                          switch (controller.arpeggioPattern) {
+                            ArpeggioPattern.up => isEs ? 'Subiendo' : 'Up',
+                            ArpeggioPattern.down => isEs ? 'Bajando' : 'Down',
+                            ArpeggioPattern.upDown =>
+                              isEs ? 'Sube-Baja' : 'Up-Down',
+                            ArpeggioPattern.downUp =>
+                              isEs ? 'Baja-Sube' : 'Down-Up',
+                            ArpeggioPattern.random =>
+                              isEs ? 'Aleatorio' : 'Random',
+                          },
+                        ),
                       ),
                     ),
-                  ),
                   const SizedBox(height: 6),
                   const Divider(color: AppDarkTheme.borderSubtle),
                   const SizedBox(height: 4),
@@ -173,6 +178,26 @@ void showMixAccompanimentSheet(
                           fontWeight: FontWeight.w700,
                         ),
                       ),
+                      if (controller.bpm != activeGroove.recommendedBpm)
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: controller.matchGrooveBpm,
+                          child: Text(
+                            '${strings.matchGrooveBpmLabel} (${activeGroove.recommendedBpm})',
+                            style: const TextStyle(
+                              color: AppDarkTheme.tonicColor,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                   SwitchListTile(
@@ -185,18 +210,36 @@ void showMixAccompanimentSheet(
                     value: controller.drumsEnabled,
                     onChanged: (_) => controller.toggleDrumsEnabled(),
                   ),
-                  ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      isEs ? 'Ritmo' : 'Drum groove',
-                      style: const TextStyle(color: AppDarkTheme.textPrimary),
-                    ),
-                    trailing: OutlinedButton(
-                      onPressed: controller.cycleCowdrumsGroove,
-                      child: Text(controller.cowdrumsGroove.name),
+                  const SizedBox(height: 4),
+                  Text(
+                    isEs ? 'Ritmo' : 'Drum groove',
+                    style: const TextStyle(
+                      color: AppDarkTheme.textSecondary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: grooves.map((CowdrumsGroove g) {
+                      final bool selected = g.id == activeGroove.id;
+                      return ChoiceChip(
+                        label: Text(
+                          g.name,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight:
+                                selected ? FontWeight.w700 : FontWeight.w500,
+                          ),
+                        ),
+                        selected: selected,
+                        onSelected: (_) => controller.setCowdrumsGroove(g),
+                      );
+                    }).toList(growable: false),
+                  ),
+                  const SizedBox(height: 10),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: <Widget>[
@@ -250,19 +293,15 @@ class KeyCenterBar extends StatelessWidget {
     final int activeTonic = controller.activeKeyTonicPc;
     final ScaleMode activeMode = controller.activeKeyMode;
     final bool isLocked = controller.isKeyLocked;
-    final bool isBasic = controller.isBasicMode;
     final AppStrings strings = controller.strings;
     final bool isEs = controller.language == AppLanguage.es;
     final bool isPiano = controller.visualizerMode == VisualizerMode.piano;
     final Color accent = AppDarkTheme.accentFor(isPiano: isPiano);
+    final bool showTheory = controller.showTheoryInspector;
 
-    final ScaleMode displayMode = isBasic
-        ? (activeMode.isMinorFamily ? ScaleMode.aeolian : ScaleMode.ionian)
-        : activeMode;
     final String tonicName =
         MidiPitch.pitchClassName(activeTonic, preferFlat: preferFlat);
-    final String modeName =
-        isBasic ? strings.basicScaleLabel(displayMode) : displayMode.label;
+    final String modeName = activeMode.label;
 
     final String? activePreset = controller.activePresetName;
     final String presetDisplay = activePreset == null
@@ -282,13 +321,13 @@ class KeyCenterBar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          // 1. Slim Header: Brand + [Basic | Advanced] + [•••]
+          // 1. Slim Header: Brand + [Theory Inspector toggle] + [•••]
           Row(
             children: <Widget>[
               Image.asset(
                 'assets/icon/app_icon.png',
-                width: 34,
-                height: 34,
+                width: 32,
+                height: 32,
                 fit: BoxFit.contain,
                 filterQuality: FilterQuality.high,
               ),
@@ -306,50 +345,60 @@ class KeyCenterBar extends StatelessWidget {
                   ),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.all(2.5),
-                decoration: BoxDecoration(
-                  color: AppDarkTheme.cardSurface,
+              ExplainedControl(
+                controller: controller,
+                explanation: strings.theoryInspectorTip,
+                child: InkWell(
+                  onTap: controller.toggleTheoryInspector,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppDarkTheme.borderSubtle),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    ExplainedControl(
-                      controller: controller,
-                      explanation: strings.switchToBasicTip,
-                      child: _ModeSwitchPill(
-                        label: strings.basicModeLabel,
-                        selected: isBasic,
-                        accent: accent,
-                        onTap: () =>
-                            controller.setComplexityMode(ComplexityMode.basic),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 140),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: showTheory
+                          ? accent.withValues(alpha: 0.16)
+                          : AppDarkTheme.cardSurface,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: showTheory
+                            ? accent.withValues(alpha: 0.65)
+                            : AppDarkTheme.borderSubtle,
                       ),
                     ),
-                    const SizedBox(width: 2),
-                    ExplainedControl(
-                      controller: controller,
-                      explanation: strings.switchToAdvancedTip,
-                      child: _ModeSwitchPill(
-                        label: strings.advancedModeLabel,
-                        selected: !isBasic,
-                        accent: isPiano
-                            ? AppDarkTheme.tonicColor
-                            : AppDarkTheme.pelicanPink,
-                        onTap: () => controller
-                            .setComplexityMode(ComplexityMode.advanced),
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(
+                          Icons.timeline_rounded,
+                          size: 14,
+                          color: showTheory ? accent : AppDarkTheme.textMuted,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          strings.theoryInspectorLabel,
+                          style: TextStyle(
+                            color: showTheory
+                                ? accent
+                                : AppDarkTheme.textSecondary,
+                            fontSize: 12,
+                            fontWeight:
+                                showTheory ? FontWeight.w700 : FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
               const SizedBox(width: 6),
               ExplainedControl(
                 controller: controller,
                 explanation: isEs
-                    ? 'Abrir sonido, idioma, glosario y actualizaciones.'
-                    : 'Open sound, language, glossary, and updates.',
+                    ? 'Abrir sonido, idioma, exportar MIDI, glosario y acerca de.'
+                    : 'Open sound, language, MIDI export, glossary, and about.',
                 child: InkWell(
                   onTap: () => _openMoreSheet(context),
                   borderRadius: BorderRadius.circular(8),
@@ -383,7 +432,7 @@ class KeyCenterBar extends StatelessWidget {
                     caption: isEs ? 'Tonalidad' : 'Key',
                     value: '$tonicName $modeName',
                     accent: isLocked ? AppDarkTheme.subdominantColor : accent,
-                    trailingIcon: (!isBasic && isLocked)
+                    trailingIcon: isLocked
                         ? Icons.lock_rounded
                         : Icons.keyboard_arrow_down_rounded,
                     onTap: () => _openKeyHarmonySheet(context),
@@ -483,6 +532,101 @@ class KeyCenterBar extends StatelessWidget {
                       value: controller.showRomanNumerals,
                       onChanged: (_) => controller.toggleShowRomanNumerals(),
                     ),
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        isEs
+                            ? 'Inspector de teoría (SATB y semitonos)'
+                            : 'Theory Inspector (SATB & semitones)',
+                        style: const TextStyle(color: AppDarkTheme.textPrimary),
+                      ),
+                      value: controller.showTheoryInspector,
+                      onChanged: (_) => controller.toggleTheoryInspector(),
+                    ),
+                    const Divider(color: AppDarkTheme.borderSubtle),
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(
+                        Icons.file_download_outlined,
+                        color: AppDarkTheme.tonicColor,
+                      ),
+                      title: Text(
+                        strings.exportMidiLabel,
+                        style: const TextStyle(
+                          color: AppDarkTheme.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        isEs
+                            ? '${controller.bpm} BPM · conserva duración por acorde'
+                            : '${controller.bpm} BPM · preserves per-chord beats',
+                        style: const TextStyle(
+                          color: AppDarkTheme.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        _exportProgressionMidi(context);
+                      },
+                    ),
+                    if (WindowsMidiDrag.isSupported)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.grab,
+                          child: GestureDetector(
+                            onPanStart: (_) {
+                              final String preset =
+                                  controller.activePresetName ?? 'Progression';
+                              WindowsMidiDrag.startDrag(
+                                chordMidiNotes:
+                                    controller.allActiveVoicingNotes(),
+                                suggestedName: 'CowChord_$preset',
+                                bpm: controller.bpm,
+                                chordBeats: controller.allChordBeats(),
+                              );
+                            },
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppDarkTheme.bgWorkspace,
+                                borderRadius: BorderRadius.circular(9),
+                                border: Border.all(
+                                  color: AppDarkTheme.tonicColor
+                                      .withValues(alpha: 0.45),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: <Widget>[
+                                  const Icon(
+                                    Icons.drag_indicator_rounded,
+                                    size: 16,
+                                    color: AppDarkTheme.tonicColor,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    strings.dragProgressionMidiLabel,
+                                    style: const TextStyle(
+                                      color: AppDarkTheme.tonicColor,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     const Divider(color: AppDarkTheme.borderSubtle),
                     ListTile(
                       dense: true,
@@ -512,6 +656,18 @@ class KeyCenterBar extends StatelessWidget {
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       title: Text(
+                        strings.aboutTitle,
+                        style: const TextStyle(color: AppDarkTheme.textPrimary),
+                      ),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        _showAboutDialog(context, strings);
+                      },
+                    ),
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
                         isEs ? 'Buscar actualizaciones' : 'Check for Updates',
                         style: const TextStyle(color: AppDarkTheme.textPrimary),
                       ),
@@ -530,6 +686,112 @@ class KeyCenterBar extends StatelessWidget {
     );
   }
 
+  Future<void> _exportProgressionMidi(BuildContext context) async {
+    final bool isEs = controller.language == AppLanguage.es;
+    final String preset = controller.activePresetName ?? 'Progression';
+    try {
+      final File file = await MidiExporter.exportMidiToUserDirectory(
+        chordMidiNotes: controller.allActiveVoicingNotes(),
+        suggestedName: 'CowChord_$preset',
+        bpm: controller.bpm,
+        chordBeats: controller.allChordBeats(),
+      );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isEs
+                ? 'MIDI exportado: ${file.path}'
+                : 'Exported MIDI: ${file.path}',
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isEs
+                ? 'No se pudo exportar el archivo MIDI.'
+                : 'Could not export MIDI file.',
+          ),
+        ),
+      );
+    }
+  }
+
+  void _showAboutDialog(BuildContext context, AppStrings strings) {
+    final bool isEs = controller.language == AppLanguage.es;
+    showDialog<void>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        backgroundColor: AppDarkTheme.cardSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: AppDarkTheme.borderSubtle),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Image.asset(
+              'assets/icon/app_icon.png',
+              width: 72,
+              height: 72,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.high,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              strings.appTitle,
+              style: const TextStyle(
+                color: AppDarkTheme.textPrimary,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.3,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              strings.appSubtitle,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppDarkTheme.textSecondary,
+                fontSize: 12.5,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              strings.creditsCreatedBy,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppDarkTheme.textPrimary,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              strings.creditsKeepRocking,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppDarkTheme.tonicColor,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(isEs ? 'Cerrar' : 'Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _openKeyHarmonySheet(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
@@ -543,18 +805,9 @@ class KeyCenterBar extends StatelessWidget {
           listenable: controller,
           builder: (BuildContext _, Widget? __) {
             final bool isEs = controller.language == AppLanguage.es;
-            final bool isBasic = controller.isBasicMode;
             final bool preferFlat = controller.preferFlats;
             final int activeTonic = controller.activeKeyTonicPc;
             final ScaleMode activeMode = controller.activeKeyMode;
-            final ScaleMode selectedMode = isBasic
-                ? (activeMode.isMinorFamily
-                    ? ScaleMode.aeolian
-                    : ScaleMode.ionian)
-                : activeMode;
-            final List<ScaleMode> availableModes = isBasic
-                ? const <ScaleMode>[ScaleMode.ionian, ScaleMode.aeolian]
-                : ScaleMode.values;
             final AppStrings strings = controller.strings;
 
             return SafeArea(
@@ -595,7 +848,7 @@ class KeyCenterBar extends StatelessWidget {
                           label: Text(name),
                           selected: selected,
                           onSelected: (_) =>
-                              controller.setLockedKey(pc, selectedMode),
+                              controller.setLockedKey(pc, activeMode),
                         );
                       }),
                     ),
@@ -612,54 +865,48 @@ class KeyCenterBar extends StatelessWidget {
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
-                      children: availableModes.map((ScaleMode mode) {
-                        final bool selected = mode == selectedMode;
-                        final String label = isBasic
-                            ? strings.basicScaleLabel(mode)
-                            : mode.label;
+                      children: ScaleMode.values.map((ScaleMode mode) {
+                        final bool selected = mode == activeMode;
                         return ChoiceChip(
-                          label: Text(label),
+                          label: Text(mode.label),
                           selected: selected,
                           onSelected: (_) =>
                               controller.setLockedKey(activeTonic, mode),
                         );
                       }).toList(growable: false),
                     ),
-                    if (!isBasic) ...<Widget>[
-                      const SizedBox(height: 12),
-                      SwitchListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        secondary: Icon(
-                          controller.isKeyLocked
-                              ? Icons.lock_rounded
-                              : Icons.lock_open_rounded,
-                          color: controller.isKeyLocked
-                              ? AppDarkTheme.subdominantColor
-                              : AppDarkTheme.textMuted,
-                        ),
-                        title: Text(
-                          isEs ? 'Bloquear tonalidad' : 'Lock Key',
-                          style:
-                              const TextStyle(color: AppDarkTheme.textPrimary),
-                        ),
-                        value: controller.isKeyLocked,
-                        onChanged: (_) => controller.toggleKeyLock(),
+                    const SizedBox(height: 12),
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      secondary: Icon(
+                        controller.isKeyLocked
+                            ? Icons.lock_rounded
+                            : Icons.lock_open_rounded,
+                        color: controller.isKeyLocked
+                            ? AppDarkTheme.subdominantColor
+                            : AppDarkTheme.textMuted,
                       ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton(
-                          onPressed: controller.resetAllInversionsToOptimal,
-                          child: Text(
-                            strings.optimalVlLabel(
-                              controller.totalProgressionSemitoneCost,
-                              isBasic: false,
-                            ),
+                      title: Text(
+                        isEs ? 'Bloquear tonalidad' : 'Lock Key',
+                        style: const TextStyle(color: AppDarkTheme.textPrimary),
+                      ),
+                      value: controller.isKeyLocked,
+                      onChanged: (_) => controller.toggleKeyLock(),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        onPressed: controller.resetAllInversionsToOptimal,
+                        child: Text(
+                          strings.optimalVlLabel(
+                            controller.totalProgressionSemitoneCost,
+                            isBasic: false,
                           ),
                         ),
                       ),
-                    ],
+                    ),
                   ],
                 ),
               ),
@@ -688,7 +935,8 @@ class KeyCenterBar extends StatelessWidget {
                 final bool isEs = controller.language == AppLanguage.es;
                 final AppStrings strings = controller.strings;
                 final List<String> allPresets = controller.allPresetNames;
-                final List<String> filteredPresets = allPresets.where((String name) {
+                final List<String> filteredPresets =
+                    allPresets.where((String name) {
                   final bool isUser = controller.isUserPreset(name);
                   switch (selectedCategory) {
                     case PresetCategory.all:
@@ -983,6 +1231,43 @@ class KeyCenterBar extends StatelessWidget {
       return;
     }
 
+    // Confirm before downloading/installing (Windows installer exits the app).
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        backgroundColor: AppDarkTheme.cardSurface,
+        title: Text(
+          isEs
+              ? 'Nueva versión disponible (${update.latestTag})'
+              : 'Update available (${update.latestTag})',
+          style: const TextStyle(color: AppDarkTheme.textPrimary),
+        ),
+        content: Text(
+          isEs
+              ? '¿Descargar e instalar la versión ${update.latestTag} ahora? La aplicación se cerrará al iniciar el instalador.'
+              : 'Download and install ${update.latestTag} now? CowChord will close when the installer launches.',
+          style: const TextStyle(color: AppDarkTheme.textSecondary),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(strings.cancelLabel),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppDarkTheme.tonicColor,
+              foregroundColor: AppDarkTheme.bgPrimary,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(isEs ? 'Actualizar ahora' : 'Update Now'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) {
+      return;
+    }
+
     final ValueNotifier<double?> progressNotifier = ValueNotifier<double?>(null);
     showDialog<void>(
       context: context,
@@ -1099,48 +1384,6 @@ class _BigContextButton extends StatelessWidget {
               color: AppDarkTheme.textSecondary,
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ModeSwitchPill extends StatelessWidget {
-  const _ModeSwitchPill({
-    required this.label,
-    required this.selected,
-    required this.accent,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final Color accent;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: selected ? accent.withValues(alpha: 0.18) : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-            color:
-                selected ? accent.withValues(alpha: 0.55) : Colors.transparent,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: selected ? accent : AppDarkTheme.textSecondary,
-            fontSize: 12,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          ),
         ),
       ),
     );

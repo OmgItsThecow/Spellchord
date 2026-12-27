@@ -22,6 +22,8 @@ class WindowsMidiDrag {
   static Future<bool> startDrag({
     required List<List<int>> chordMidiNotes,
     required String suggestedName,
+    int bpm = MidiExporter.defaultBpm,
+    List<int>? chordBeats,
   }) async {
     if (!isSupported || chordMidiNotes.isEmpty) {
       return false;
@@ -30,6 +32,8 @@ class WindowsMidiDrag {
       final File midiFile = MidiExporter.writeTempMidiFile(
         chordMidiNotes: chordMidiNotes,
         suggestedName: suggestedName,
+        bpm: bpm,
+        chordBeats: chordBeats,
       );
       final bool? dropped = await _channel.invokeMethod<bool>(
         'startFileDrag',

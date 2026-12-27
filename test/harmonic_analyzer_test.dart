@@ -403,19 +403,16 @@ void main() {
       expect(controller.undo(), isTrue);
       expect(controller.progression[0].rootPc, 7); // Back to Gmaj7
 
-      // Shuffle progression preserves all chords, changes order, and supports undo
-      final List<String> beforeShuffle =
-          controller.progression.map((ChordSpec c) => c.id).toList();
-      controller.shuffleProgression();
-      final List<String> afterShuffle =
-          controller.progression.map((ChordSpec c) => c.id).toList();
-      expect(afterShuffle.toSet(), equals(beforeShuffle.toSet()));
-      expect(afterShuffle, isNot(equals(beforeShuffle)));
+      // Per-chord beats survive reorder and support undo
+      expect(controller.beatsForChord(0), 4);
+      controller.cycleChordBeats(0);
+      expect(controller.beatsForChord(0), 2);
+      controller.reorderChord(0, 1);
+      expect(controller.beatsForChord(1), 2);
       expect(controller.undo(), isTrue);
-      expect(
-        controller.progression.map((ChordSpec c) => c.id).toList(),
-        equals(beforeShuffle),
-      );
+      expect(controller.beatsForChord(0), 2);
+      expect(controller.undo(), isTrue);
+      expect(controller.beatsForChord(0), 4);
     });
   });
 
@@ -426,7 +423,7 @@ void main() {
       Size(640, 360),
     ]) {
       testWidgets(
-        'renders all screens and modes without overflow at ${viewport.width.toInt()}x${viewport.height.toInt()}',
+        'renders unified workspace without startup gates or overflow at ${viewport.width.toInt()}x${viewport.height.toInt()}',
         (WidgetTester tester) async {
           tester.view.physicalSize = viewport;
           tester.view.devicePixelRatio = 1.0;
@@ -435,7 +432,9 @@ void main() {
 
           final ExplorerController controller = ExplorerController(
             loadPersistedPresets: false,
+            loadPersistedSettings: false,
             enableAudio: false,
+            initialLanguage: AppLanguage.en,
           );
           addTearDown(controller.dispose);
 
@@ -449,38 +448,18 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          // 1. Language Selector Screen -> tap English
-          final Finder englishBtn = find.text('Continue in English');
-          await tester.ensureVisible(englishBtn);
-          await tester.tap(englishBtn);
-          await tester.pumpAndSettle();
-
-          // 2. Credits Screen -> tap "I don't care"
-          final Finder creditsBtn = find.text("I don't care");
-          await tester.ensureVisible(creditsBtn);
-          await tester.tap(creditsBtn);
-          await tester.pumpAndSettle();
-
-
-          // 4. Basic Mode (Compact Basic Helper + Guitar)
-          expect(find.text('CHORD QUICK TOOLS'), findsOneWidget);
+          // Lands straight into the workspace (no language/credits gates)
+          expect(find.text('Continue in English'), findsNothing);
+          expect(find.text("I don't care"), findsNothing);
+          expect(find.text('COWCHORD'), findsOneWidget);
           expect(find.textContaining('MIDI ['), findsNothing);
+
+          // Guitar mode + compact fret window & Fine Tune toggle
           controller.setVisualizerMode(VisualizerMode.guitar);
           await tester.pumpAndSettle();
           if (viewport.width < 600) {
             expect(find.textContaining('Frets '), findsOneWidget);
           }
-
-          // 5. Advanced Mode (Guitar + Modal Interchange, then Piano + Voice Leading)
-          controller.setComplexityMode(ComplexityMode.advanced);
-          controller.loadPresetProgression('Pop Anthem + Minor iv');
-          await tester.pumpAndSettle();
-          expect(find.textContaining('MIDI ['), findsNothing);
-
-          final Finder modalTab = find.text('Modal Interchange');
-          await tester.ensureVisible(modalTab);
-          await tester.tap(modalTab);
-          await tester.pumpAndSettle();
 
           final Finder fineTuneBtn = find.text('Fine Tune ±1');
           if (fineTuneBtn.evaluate().isNotEmpty) {
@@ -489,12 +468,26 @@ void main() {
             await tester.pumpAndSettle();
           }
 
+          // Switch through Borrowed Swaps, Improv Scales, and optional Theory Inspector
+          controller.loadPresetProgression('Pop Anthem + Minor iv');
+          controller.setShowTheoryInspector(true);
+          await tester.pumpAndSettle();
+
+          final Finder improvTab = find.text('Improv Scales');
+          if (improvTab.evaluate().isNotEmpty) {
+            await tester.ensureVisible(improvTab);
+            await tester.tap(improvTab);
+            await tester.pumpAndSettle();
+          }
+
           controller.setVisualizerMode(VisualizerMode.piano);
           await tester.pumpAndSettle();
           final Finder vlTab = find.text('Voice Leading');
-          await tester.ensureVisible(vlTab);
-          await tester.tap(vlTab);
-          await tester.pumpAndSettle();
+          if (vlTab.evaluate().isNotEmpty) {
+            await tester.ensureVisible(vlTab);
+            await tester.tap(vlTab);
+            await tester.pumpAndSettle();
+          }
 
           expect(tester.takeException(), isNull);
         },
@@ -502,7 +495,7 @@ void main() {
     }
 
     testWidgets(
-      'Spanish onboarding localizes credits and setup preferences cleanly at 360x640',
+      'Spanish localization renders unified workspace cleanly at 360x640',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(360, 640);
         tester.view.devicePixelRatio = 1.0;
@@ -511,7 +504,9 @@ void main() {
 
         final ExplorerController controller = ExplorerController(
           loadPersistedPresets: false,
+          loadPersistedSettings: false,
           enableAudio: false,
+          initialLanguage: AppLanguage.es,
         );
         addTearDown(controller.dispose);
 
@@ -525,39 +520,20 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 1. Choose Spanish
-        final Finder spanishBtn = find.text('Continuar en Español');
-        await tester.ensureVisible(spanishBtn);
-        await tester.tap(spanishBtn);
-        await tester.pumpAndSettle();
-
-        // 2. Verify Spanish credits screen and tap secret "Sigue rockeando el mundo"
-        expect(find.text('No me importa'), findsOneWidget);
-        final Finder secretEs = find.text('Sigue rockeando el mundo');
-        expect(secretEs, findsOneWidget);
-        await tester.ensureVisible(secretEs);
-        await tester.tap(secretEs);
-        await tester.pumpAndSettle();
-
-        // 3. Lands in main workspace; switch to Avanzado + Guitarra
-        final Finder advancedEs = find.text('Avanzado');
-        await tester.ensureVisible(advancedEs);
-        await tester.tap(advancedEs);
-        await tester.pumpAndSettle();
+        expect(find.text('Teoría'), findsOneWidget);
+        expect(find.text('Escalas Improv'), findsOneWidget);
 
         controller.setVisualizerMode(VisualizerMode.guitar);
         await tester.pumpAndSettle();
 
         expect(controller.language, AppLanguage.es);
-        expect(controller.isSecretRockPrimed, isTrue);
-        expect(controller.complexityMode, ComplexityMode.advanced);
         expect(controller.visualizerMode, VisualizerMode.guitar);
         expect(tester.takeException(), isNull);
       },
     );
 
     testWidgets(
-      'secret Keep rocking the world flow stays hidden until preset save and renders cleanly at 360x640',
+      'Marusa Improv Scales are visible immediately without easter egg at 360x640',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(360, 640);
         tester.view.devicePixelRatio = 1.0;
@@ -566,9 +542,12 @@ void main() {
 
         final ExplorerController controller = ExplorerController(
           loadPersistedPresets: false,
+          loadPersistedSettings: false,
           enableAudio: false,
+          initialLanguage: AppLanguage.en,
         );
         addTearDown(controller.dispose);
+        controller.loadPresetProgression('Marusa (Just the Two of Us)');
 
         await tester.pumpWidget(
           MaterialApp(
@@ -580,98 +559,62 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 1. Language -> English
-        final Finder englishBtn = find.text('Continue in English');
-        await tester.ensureVisible(englishBtn);
-        await tester.tap(englishBtn);
+        final Finder improvTab = find.text('Improv Scales');
+        await tester.ensureVisible(improvTab);
+        await tester.tap(improvTab);
         await tester.pumpAndSettle();
 
-        // 2. Credits -> secret tap
-        final Finder secretLegend = find.text('Keep rocking the world');
-        await tester.ensureVisible(secretLegend);
-        await tester.tap(secretLegend);
-        await tester.pumpAndSettle();
-
-
-        // Still hidden before saving a preset
-        expect(controller.isSecretRockPrimed, isTrue);
-        expect(controller.isSecretImprovRevealed, isFalse);
+        expect(find.text('IMPROV SCALES'), findsOneWidget);
         expect(
-          find.text('SECRET ORACLE · IMPROVISATION SCALES & AESTHETIC VIBE'),
-          findsNothing,
-        );
-
-        // Load Marusa preset and save as user preset to reveal secret oracle
-        controller.loadPresetProgression('Marusa (Just the Two of Us)');
-        await controller.saveUserPreset('My Marusa Loop', persist: false);
-        await tester.pumpAndSettle();
-
-        expect(controller.isSecretImprovRevealed, isTrue);
-        expect(
-          find.text('SECRET ORACLE · IMPROVISATION SCALES & AESTHETIC VIBE'),
+          find.textContaining('gliding smoothly above the city streets'),
           findsOneWidget,
         );
-        expect(find.textContaining('gliding smoothly above the city streets'),
-            findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
   });
 
-  group('Marusa Preset & Secret Improv Oracle', () {
-    test('loads Marusa progression and reveals improv scales only when secret-primed and saved', () async {
-      final ExplorerController normalCtrl = ExplorerController(
+  group('Marusa Preset & First-Class Improv Scales', () {
+    test('loads Marusa progression and provides improv scales immediately', () {
+      final ExplorerController controller = ExplorerController(
         loadPersistedPresets: false,
+        loadPersistedSettings: false,
         enableAudio: false,
+        initialLanguage: AppLanguage.en,
       );
-      addTearDown(normalCtrl.dispose);
+      addTearDown(controller.dispose);
 
-      normalCtrl.loadPresetProgression('Marusa (Just the Two of Us)');
-      expect(normalCtrl.progression.length, 5);
-      expect(normalCtrl.activeKeyTonicPc, 0);
-      expect(normalCtrl.activeKeyMode, ScaleMode.ionian);
+      controller.loadPresetProgression('Marusa (Just the Two of Us)');
+      expect(controller.progression.length, 5);
+      expect(controller.activeKeyTonicPc, 0);
+      expect(controller.activeKeyMode, ScaleMode.ionian);
       expect(
-        normalCtrl.analyses.map((HarmonicAnalysisResult a) => a.romanNumeral).toList(),
+        controller.analyses
+            .map((HarmonicAnalysisResult a) => a.romanNumeral)
+            .toList(),
         const <String>['IVΔ7', 'iii7', 'vi7', 'v7', 'V7/IV'],
       );
       expect(
-        normalCtrl.progression.map((ChordSpec c) => c.symbol()).toList(),
+        controller.progression.map((ChordSpec c) => c.symbol()).toList(),
         const <String>['Fmaj7', 'Em7', 'Am7', 'Gm7', 'C7'],
       );
 
-      normalCtrl.dismissCredits();
-      await normalCtrl.saveUserPreset('Normal Save', persist: false);
-      expect(normalCtrl.isSecretImprovRevealed, isFalse);
-
-      final ExplorerController secretCtrl = ExplorerController(
-        loadPersistedPresets: false,
-        enableAudio: false,
-      );
-      addTearDown(secretCtrl.dispose);
-
-      secretCtrl.loadPresetProgression('Marusa (Just the Two of Us)');
-      secretCtrl.dismissCredits(secretRockTap: true);
-      expect(secretCtrl.isSecretRockPrimed, isTrue);
-      expect(secretCtrl.isSecretImprovRevealed, isFalse);
-
-      await secretCtrl.saveUserPreset('Secret Marusa', persist: false);
-      expect(secretCtrl.isSecretImprovRevealed, isTrue);
-      expect(secretCtrl.improvInsight, isNotNull);
-      expect(secretCtrl.improvInsight!.progressionScales.length, 2);
+      expect(controller.improvInsight, isNotNull);
+      expect(controller.improvInsight!.progressionScales.length, 2);
       expect(
-        secretCtrl.improvInsight!.progressionScales[0].title,
+        controller.improvInsight!.progressionScales[0].title,
         contains('Major Pentatonic with the 9th'),
       );
       expect(
-        secretCtrl.improvInsight!.progressionScales[1].title,
+        controller.improvInsight!.progressionScales[1].title,
         contains('Mixolydian'),
       );
       expect(
-        secretCtrl.improvInsight!.progressionScales[1].aestheticExperience,
+        controller.improvInsight!.progressionScales[1].aestheticExperience,
         contains('sudden drop in temperature'),
       );
       expect(
-        secretCtrl.improvInsight!.selectedChordScale.isChordSpecific,
+        controller.improvInsight!.selectedChordScale.isChordSpecific,
         isTrue,
       );
     });

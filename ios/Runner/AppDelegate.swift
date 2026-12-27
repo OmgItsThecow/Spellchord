@@ -36,21 +36,6 @@ import UIKit
               result(success)
             }
           }
-        case "isAppInstalled":
-          guard
-            let args = call.arguments as? [String: Any],
-            let scheme = (args["urlScheme"] as? String) ?? (args["packageName"] as? String)
-          else {
-            result(false)
-            return
-          }
-          guard let url = URL(string: "\(scheme)://") else {
-            result(false)
-            return
-          }
-          DispatchQueue.main.async {
-            result(UIApplication.shared.canOpenURL(url))
-          }
         case "isLowRamDevice":
           let twoGigabytes: UInt64 = 2 * 1024 * 1024 * 1024
           result(ProcessInfo.processInfo.physicalMemory <= twoGigabytes)

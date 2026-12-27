@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 import '../models/harmonic_function.dart';
 import '../models/interval_profile.dart';
 import '../models/scale_mode.dart';
@@ -10,14 +8,8 @@ enum AppLanguage {
   es,
 }
 
-/// UI complexity level toggled from the startup selector or top bar.
-enum ComplexityMode {
-  basic,
-  advanced,
-}
-
 /// Bilingual English / Spanish dictionary for all labels, explanations, and
-/// beginner vs. advanced harmony terminology.
+/// harmony terminology.
 class AppStrings {
   const AppStrings(this.lang);
 
@@ -28,41 +20,12 @@ class AppStrings {
   String get appTitle => 'COWCHORD';
 
   String get appSubtitle => isEs
-      ? 'Explorador Armónico y Modal'
-      : 'Harmonic & Modal Explorer';
-
-  String get appSubtitleBasic => isEs
-      ? 'Explorador Armónico y Modal'
-      : 'Harmonic & Modal Explorer';
-
-  String get basicModeLabel => isEs ? 'Básico' : 'Basic';
-  String get advancedModeLabel => isEs ? 'Avanzado' : 'Advanced';
-
-  String get switchToBasicTip => isEs
-      ? 'Cambiar a Modo Básico (vista limpia con escalas Mayor/Menor, acordes esenciales y sugerencias rápidas).'
-      : 'Switch to Basic Mode (clean layout with Major/Minor scales, core chords, and quick suggestions).';
-
-  String get switchToAdvancedTip => isEs
-      ? 'Cambiar a Modo Avanzado (los 7 modos, tensiones, intercambio modal completo, tabla voz por voz y afinaciones personalizadas).'
-      : 'Switch to Advanced Mode (all 7 modes, tensions, full modal interchange, voice-by-voice table, and custom guitar tunings).';
+      ? 'Cuaderno de Acordes y Acompañamiento'
+      : 'Chord Sketchpad & Play-Along';
 
   String get toggleLanguageTip => isEs
       ? 'Cambiar el idioma de la interfaz entre español e inglés.'
       : 'Switch interface language between English and Spanish.';
-
-  String get defaultHelpPrompt {
-    final bool isTouch = !kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.android ||
-            defaultTargetPlatform == TargetPlatform.iOS);
-    if (isTouch) {
-      return isEs
-          ? 'Mantén presionado cualquier botón o control para ver qué hace.'
-          : 'Long-press any button or control to see what it does.';
-    }
-    return isEs
-        ? 'Pasa el cursor sobre cualquier botón o control para ver qué hace.'
-        : 'Hover over any button or control to see what it does.';
-  }
 
   // --- Key Center Bar ---
 
@@ -595,99 +558,53 @@ class AppStrings {
       ? 'Explorar acordes prestados de modos paralelos y sustituir el acorde actual.'
       : 'Compare parallel modes and substitute borrowed chords into the selected slot.';
 
-  // --- Secret Improvisation Oracle ---
+  // --- First-Class Improvisation Scales ---
 
-  String get secretImprovTab => isEs ? '✦ Oráculo Improv' : '✦ Improv Oracle';
-  String get secretImprovTabTip => isEs
-      ? 'Ver escalas de improvisación recomendadas y su experiencia estética.'
-      : 'Inspect recommended improvisation scales and their aesthetic experience.';
-  String get secretImprovTitle => isEs
-      ? 'ORÁCULO SECRETO · ESCALAS Y EXPERIENCIA ESTÉTICA'
-      : 'SECRET ORACLE · IMPROVISATION SCALES & AESTHETIC VIBE';
-  String get secretImprovSubtitle => isEs
-      ? 'Desbloqueado por seguir rockeando el mundo y guardar tu propio preset.'
-      : 'Unlocked by keeping on rocking the world and saving your own preset.';
+  String get improvScalesTab => isEs ? 'Escalas Improv' : 'Improv Scales';
+  String get improvScalesTabTip => isEs
+      ? 'Explorar escalas recomendadas y mostrarlas sobre el piano o diapasón.'
+      : 'Explore recommended improvisation scales and overlay them on the keyboard or fretboard.';
+  String get improvScalesTitle =>
+      isEs ? 'ESCALAS DE IMPROVISACIÓN' : 'IMPROV SCALES';
+  String get improvScalesSubtitle => isEs
+      ? 'Toca una escala para resaltarla en el piano o diapasón.'
+      : 'Tap any scale to highlight its notes on the keyboard or fretboard.';
+  String get scaleOverlayLabel =>
+      isEs ? 'Mostrar en instrumento' : 'Show on instrument';
+  String get scaleOverlayShortLabel => isEs ? 'Escala' : 'Scale';
+  String get scaleToneLegend => isEs ? 'Escala' : 'Scale';
+  String get theoryInspectorLabel => isEs ? 'Teoría' : 'Theory';
+  String get theoryInspectorTip => isEs
+      ? 'Mostrar u ocultar el inspector avanzado de enlace de voces (SATB y semitonos).'
+      : 'Show or hide the voice-leading & SATB theory inspector.';
   String get overarchingScalesHeader =>
-      isEs ? 'ESCALAS PARA LA PROGRESIÓN' : 'OVERARCHING PROGRESSION SCALES';
+      isEs ? 'ESCALAS PARA LA PROGRESIÓN' : 'PROGRESSION SCALES';
   String selectedChordScaleHeader(String chordSymbol) => isEs
-      ? 'MATIZ PARA EL ACORDE ACTUAL ($chordSymbol)'
-      : 'SELECTED CHORD INFLECTION ($chordSymbol)';
-  String secretUnlockedBanner(String presetName) => isEs
-      ? '¡Secreto desbloqueado al guardar "$presetName"! Se abrió el Oráculo de Improvisación.'
-      : 'Secret unlocked by saving "$presetName"! Improvisation Oracle revealed.';
+      ? 'MATIZ PARA EL ACORDE ($chordSymbol)'
+      : 'CHORD INFLECTION ($chordSymbol)';
 
-  // --- Startup Onboarding (Credits & Workspace Setup) ---
+  // --- About / Credits ---
 
+  String get aboutTitle => isEs ? 'Acerca de CowChord' : 'About CowChord';
   String get creditsCreatedBy => isEs
       ? 'Creado por SniffingWizard y OMGitstheCow en colaboración con la IA'
       : 'Created by SniffingWizard and OMGitstheCow in collab with the AI';
-
-  String get creditsDismissButton => isEs ? 'No me importa' : "I don't care";
-
   String get creditsKeepRocking =>
       isEs ? 'Sigue rockeando el mundo' : 'Keep rocking the world';
 
-  String get setupTitle => isEs
-      ? 'Configura tu espacio de trabajo'
-      : 'Choose your workspace setup';
+  // --- Songwriting Loop Additions ---
 
-  String get setupSubtitle => isEs
-      ? 'Elige tu nivel de experiencia y el modo de instrumento'
-      : 'Pick your experience level and instrument mode';
-
-  String get setupLevelHeading =>
-      isEs ? 'Nivel de experiencia' : 'Experience level';
-
-  String get setupBasicSubtitle => isEs
-      ? 'Vista limpia · Mayor/Menor y acordes esenciales'
-      : 'Clean layout · Major/Minor & core chords';
-
-  String get setupAdvancedSubtitle => isEs
-      ? '7 modos, tensiones, intercambio modal y afinaciones'
-      : '7 modes, tensions, modal interchange & tunings';
-
-  String get setupInstrumentHeading =>
-      isEs ? 'Modo de instrumento' : 'Instrument mode';
-
-  String get setupPianoTitle => 'Piano';
-
-  String get setupPianoSubtitle => isEs
-      ? 'Teclado interactivo y enlace de voces'
-      : 'Interactive keyboard & voice leading';
-
-  String get setupGuitarTitle => isEs ? 'Guitarra' : 'Guitar';
-
-  String get setupGuitarSubtitle => isEs
-      ? 'Diapasón, voicings y afinaciones'
-      : 'Fretboard voicings & custom tunings';
-
-  String get setupContinueButton => isEs ? 'Comenzar' : 'Start Exploring';
-
-  String get setupFooterHint => isEs
-      ? 'Puedes cambiar Básico/Avanzado, Piano/Guitarra y EN/ES en cualquier momento en la barra superior.'
-      : 'You can switch Basic/Advanced, Piano/Guitar, and EN/ES anytime in the workspace.';
-
-  // --- Compact Basic Helper Panel ---
-
-  String get basicHelperTitle =>
-      isEs ? 'ATAJOS DEL ACORDE' : 'CHORD QUICK TOOLS';
-
-  String get basicInversionLabel => isEs ? 'Posición' : 'Voicing';
-
-  String get basicQuickSwapsLabel =>
-      isEs ? 'Probar otro color:' : 'Try another color:';
-
-  String get basicQuickSwapsEmpty => isEs
-      ? 'Toca cualquier acorde arriba para ver variaciones rápidas.'
-      : 'Tap any chord above to see quick variations.';
-
-  String get undoFeedback => isEs
-      ? 'Último cambio deshecho (Ctrl+Z).'
-      : 'Undid last change (Ctrl+Z).';
-
-  String get redoFeedback => isEs
-      ? 'Cambio rehecho (Ctrl+Y).'
-      : 'Redid change (Ctrl+Y).';
+  String beatsBadge(int beats) => '${beats}b';
+  String get chordDurationTip => isEs
+      ? 'Toca para cambiar la duración del acorde (4 → 2 → 1 → 8 tiempos).'
+      : 'Tap to cycle chord duration (4 → 2 → 1 → 8 beats).';
+  String guitarShapeLabel(int index, int total) => isEs
+      ? 'Posición ${index + 1}/$total'
+      : 'Shape ${index + 1}/$total';
+  String get exportMidiLabel =>
+      isEs ? 'Exportar MIDI (.mid)' : 'Export MIDI (.mid)';
+  String get matchGrooveBpmLabel =>
+      isEs ? 'Usar BPM del ritmo' : 'Match groove BPM';
 
   // --- Chord Context Menu (Right-Click) ---
 

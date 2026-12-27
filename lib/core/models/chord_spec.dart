@@ -12,7 +12,21 @@ class ChordSpec {
     this.alterations = const <ChordAlteration>{},
     this.manualInversion,
     this.voicingVariantIndex = 0,
+    this.beats = defaultBeats,
+    this.guitarVoicingIndex = 0,
   });
+
+  static const int defaultBeats = 4;
+  static const List<int> supportedBeats = <int>[1, 2, 4, 8];
+
+  static int normalizeBeats(int? value) {
+    if (value == null) return defaultBeats;
+    if (supportedBeats.contains(value)) return value;
+    if (value <= 1) return 1;
+    if (value <= 2) return 2;
+    if (value <= 4) return 4;
+    return 8;
+  }
 
   final String id;
   final int rootPc;
@@ -26,6 +40,12 @@ class ChordSpec {
 
   /// Allows cycling through alternative register/drop voicings within the active inversion.
   final int voicingVariantIndex;
+
+  /// Duration of this chord slot in beats (1, 2, 4, or 8).
+  final int beats;
+
+  /// Index into candidate playable guitar fretboard shapes for this chord.
+  final int guitarVoicingIndex;
 
   int get normalizedRootPc => MidiPitch.pitchClass(rootPc);
 
@@ -109,6 +129,8 @@ class ChordSpec {
     int? manualInversion,
     bool clearManualInversion = false,
     int? voicingVariantIndex,
+    int? beats,
+    int? guitarVoicingIndex,
   }) {
     return ChordSpec(
       id: id ?? this.id,
@@ -120,6 +142,8 @@ class ChordSpec {
       manualInversion:
           clearManualInversion ? null : (manualInversion ?? this.manualInversion),
       voicingVariantIndex: voicingVariantIndex ?? this.voicingVariantIndex,
+      beats: beats != null ? normalizeBeats(beats) : this.beats,
+      guitarVoicingIndex: guitarVoicingIndex ?? this.guitarVoicingIndex,
     );
   }
 
@@ -140,6 +164,8 @@ class ChordSpec {
         'alterations': alterations.map((ChordAlteration a) => a.name).toList(),
         'manualInversion': manualInversion,
         'voicingVariantIndex': voicingVariantIndex,
+        'beats': beats,
+        'guitarVoicingIndex': guitarVoicingIndex,
       };
 
   /// Reconstructs a [ChordSpec] from a JSON map produced by [toJson].
@@ -180,6 +206,9 @@ class ChordSpec {
       alterations: Set<ChordAlteration>.unmodifiable(parsedAlt),
       manualInversion: (json['manualInversion'] as num?)?.toInt(),
       voicingVariantIndex: (json['voicingVariantIndex'] as num?)?.toInt() ?? 0,
+      beats: normalizeBeats((json['beats'] as num?)?.toInt()),
+      guitarVoicingIndex:
+          ((json['guitarVoicingIndex'] as num?)?.toInt() ?? 0).clamp(0, 64),
     );
   }
 
