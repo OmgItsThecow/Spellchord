@@ -734,21 +734,25 @@ class _ChordCard extends StatelessWidget {
               Row(
                 children: <Widget>[
                   if (controller.showRomanNumerals) ...<Widget>[
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: isCompact ? 5 : 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      child: Text(
-                        analysis.romanNumeral,
-                        style: TextStyle(
-                          color: accent,
-                          fontSize: isCompact ? 11.5 : 12.5,
-                          fontWeight: FontWeight.w700,
+                    Flexible(
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isCompact ? 5 : 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: Text(
+                          analysis.romanNumeral,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: accent,
+                            fontSize: isCompact ? 11.5 : 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),
@@ -767,38 +771,42 @@ class _ChordCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   // Tappable per-chord beats badge (4b -> 2b -> 1b -> 8b)
-                  ExplainedControl(
-                    controller: controller,
-                    explanation: strings.chordDurationTip,
-                    child: InkWell(
-                      key: ValueKey<String>('chord_beats_$index'),
-                      onTap: onCycleBeats,
-                      borderRadius: BorderRadius.circular(5),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: chord.beats != ChordSpec.defaultBeats
-                              ? AppDarkTheme.tonicColor.withValues(alpha: 0.18)
-                              : AppDarkTheme.bgWorkspace,
-                          borderRadius: BorderRadius.circular(5),
-                          border: Border.all(
-                            color: chord.beats != ChordSpec.defaultBeats
-                                ? AppDarkTheme.tonicColor
-                                    .withValues(alpha: 0.55)
-                                : AppDarkTheme.borderSubtle,
+                  Flexible(
+                    child: ExplainedControl(
+                      controller: controller,
+                      explanation: strings.chordDurationTip,
+                      child: InkWell(
+                        key: ValueKey<String>('chord_beats_$index'),
+                        onTap: onCycleBeats,
+                        borderRadius: BorderRadius.circular(5),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 2,
                           ),
-                        ),
-                        child: Text(
-                          strings.beatsBadge(chord.beats),
-                          style: TextStyle(
+                          decoration: BoxDecoration(
                             color: chord.beats != ChordSpec.defaultBeats
-                                ? AppDarkTheme.tonicColor
-                                : AppDarkTheme.textSecondary,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
+                                ? AppDarkTheme.tonicColor.withValues(alpha: 0.18)
+                                : AppDarkTheme.bgWorkspace,
+                            borderRadius: BorderRadius.circular(5),
+                            border: Border.all(
+                              color: chord.beats != ChordSpec.defaultBeats
+                                  ? AppDarkTheme.tonicColor
+                                      .withValues(alpha: 0.55)
+                                  : AppDarkTheme.borderSubtle,
+                            ),
+                          ),
+                          child: Text(
+                            strings.beatsBadge(chord.beats),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: chord.beats != ChordSpec.defaultBeats
+                                  ? AppDarkTheme.tonicColor
+                                  : AppDarkTheme.textSecondary,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ),
