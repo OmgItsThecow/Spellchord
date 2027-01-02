@@ -16,7 +16,7 @@ class _GlossaryEntry {
 }
 
 /// Opens a clean, localized Musical Glossary sheet explaining the harmonic and
-/// voicing terms used throughout Spellchord.
+/// voicing terms used throughout CowChord.
 void showMusicalGlossarySheet(
   BuildContext context,
   ExplorerController controller,

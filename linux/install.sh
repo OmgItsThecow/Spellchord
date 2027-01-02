@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Installs the Spellchord Linux bundle for the current user (~/.local)
+# Installs the CowChord Linux bundle for the current user (~/.local)
 # so it appears in the desktop application menu with its icon.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -11,7 +11,7 @@ ICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
 APP_DIR="$HOME/.local/share/applications"
 
 if [[ ! -f "$SCRIPT_DIR/harmonic_explorer" ]]; then
-  echo "Error: Run this script from inside the extracted Spellchord-Linux-x64 folder."
+  echo "Error: Run this script from inside the extracted CowChord-Linux-x64 folder."
   exit 1
 fi
 
@@ -42,6 +42,6 @@ EOF
 chmod +x "$APP_DIR/spellchord.desktop"
 update-desktop-database "$APP_DIR" 2>/dev/null || true
 
-echo "Spellchord installed successfully!"
-echo "  - Launch from your application menu (search 'Spellchord')"
+echo "CowChord installed successfully!"
+echo "  - Launch from your application menu (search 'CowChord')"
 echo "  - Or run: $BIN_DIR/spellchord"

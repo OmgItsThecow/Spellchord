@@ -1,12 +1,12 @@
-; Inno Setup Script for Spellchord (Windows x64)
-; Build with: iscc windows\installer\spellchord.iss
+; Inno Setup Script for CowChord (Windows x64)
+; Build with: iscc windows\installer\cowchord.iss
 
 #define MyAppName "CowChord"
 #ifndef MyAppVersion
   #define MyAppVersion "1.0.0"
 #endif
 #define MyAppPublisher "SniffingWizard & OmgItsThecow"
-#define MyAppURL "https://github.com/OmgItsThecow/Spellchord"
+#define MyAppURL "https://github.com/OmgItsThecow/CowChord"
 #define MyAppExeName "harmonic_explorer.exe"
 
 [Setup]
@@ -23,7 +23,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=..\..\build\windows\installer
-OutputBaseFilename=Spellchord-Setup-x64
+OutputBaseFilename=CowChord-Setup-x64
 SetupIconFile=..\..\windows\runner\resources\app_icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/ultra64

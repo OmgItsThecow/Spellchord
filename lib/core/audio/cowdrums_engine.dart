@@ -333,7 +333,7 @@ class CowdrumsEngine {
     return _loadedGrooves.first;
   }
 
-  /// Picks a stylistically fitting CowDrums groove for a Spellchord preset.
+  /// Picks a stylistically fitting CowDrums groove for a CowChord preset.
   static CowdrumsGroove autoGrooveForPreset(String? presetName) {
     switch (presetName) {
       case 'Dream Pop':

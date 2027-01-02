@@ -1,4 +1,4 @@
-name: Build Spellchord Releases
+name: Build CowChord Releases
 
 on:
   push:
@@ -47,24 +47,24 @@ jobs:
           $ver = "/DMyAppVersion=1.0.${{ github.run_number }}"
           $iscc = Get-Command iscc -ErrorAction SilentlyContinue
           if ($iscc) {
-            & $iscc.Source $ver windows\installer\spellchord.iss
+            & $iscc.Source $ver windows\installer\cowchord.iss
           } elseif (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe") {
-            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" $ver windows\installer\spellchord.iss
+            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" $ver windows\installer\cowchord.iss
           } else {
             choco install innosetup -y --no-progress
-            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" $ver windows\installer\spellchord.iss
+            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" $ver windows\installer\cowchord.iss
           }
 
-      - name: Upload Spellchord-Windows-x64-Installer artifact
+      - name: Upload CowChord-Windows-x64-Installer artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Spellchord-Windows-x64-Installer
-          path: build/windows/installer/Spellchord-Setup-x64.exe
+          name: CowChord-Windows-x64-Installer
+          path: build/windows/installer/CowChord-Setup-x64.exe
 
-      - name: Upload Spellchord-Windows-x64-Portable artifact
+      - name: Upload CowChord-Windows-x64-Portable artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Spellchord-Windows-x64-Portable
+          name: CowChord-Windows-x64-Portable
           path: build/windows/x64/runner/Release/
 
   build-android:
@@ -108,10 +108,10 @@ jobs:
       - name: Build Android release APK
         run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=APP_BUILD_NUMBER=${{ github.run_number }}
 
-      - name: Upload Spellchord-Android-APK artifact
+      - name: Upload CowChord-Android-APK artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Spellchord-Android-APK
+          name: CowChord-Android-APK
           path: build/app/outputs/flutter-apk/app-release.apk
 
   build-linux:
@@ -143,10 +143,10 @@ jobs:
           cp linux/install.sh build/linux/x64/release/bundle/install.sh
           chmod +x build/linux/x64/release/bundle/install.sh
 
-      - name: Upload Spellchord-Linux-x64 artifact
+      - name: Upload CowChord-Linux-x64 artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Spellchord-Linux-x64
+          name: CowChord-Linux-x64
           path: build/linux/x64/release/bundle/
 
   build-ios:
@@ -173,13 +173,13 @@ jobs:
           mkdir -p build/ios/ipa/Payload
           cp -R build/ios/iphoneos/Runner.app build/ios/ipa/Payload/Runner.app
           cd build/ios/ipa
-          zip -qr ../Spellchord-iOS-unsigned.ipa Payload
+          zip -qr ../CowChord-iOS-unsigned.ipa Payload
 
-      - name: Upload Spellchord-iOS-IPA artifact
+      - name: Upload CowChord-iOS-IPA artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Spellchord-iOS-IPA
-          path: build/ios/Spellchord-iOS-unsigned.ipa
+          name: CowChord-iOS-IPA
+          path: build/ios/CowChord-iOS-unsigned.ipa
 
   publish-release:
     name: Publish GitHub Release
@@ -193,25 +193,25 @@ jobs:
           mkdir -p release-assets
           gh run download "${{ github.run_id }}" \
             --repo "${{ github.repository }}" \
-            --name Spellchord-Windows-x64-Installer \
+            --name CowChord-Windows-x64-Installer \
             --dir release-assets/windows
           gh run download "${{ github.run_id }}" \
             --repo "${{ github.repository }}" \
-            --name Spellchord-Android-APK \
+            --name CowChord-Android-APK \
             --dir release-assets/android
           gh run download "${{ github.run_id }}" \
             --repo "${{ github.repository }}" \
-            --name Spellchord-Linux-x64 \
+            --name CowChord-Linux-x64 \
             --dir release-assets/linux
           gh run download "${{ github.run_id }}" \
             --repo "${{ github.repository }}" \
-            --name Spellchord-iOS-IPA \
+            --name CowChord-iOS-IPA \
             --dir release-assets/ios
 
-          mv release-assets/windows/Spellchord-Setup-x64.exe release-assets/Spellchord-Setup-x64.exe
-          mv release-assets/android/app-release.apk release-assets/Spellchord-Android.apk
-          tar -czf release-assets/Spellchord-Linux-x64.tar.gz -C release-assets/linux .
-          mv release-assets/ios/Spellchord-iOS-unsigned.ipa release-assets/Spellchord-iOS-unsigned.ipa
+          mv release-assets/windows/CowChord-Setup-x64.exe release-assets/CowChord-Setup-x64.exe
+          mv release-assets/android/app-release.apk release-assets/CowChord-Android.apk
+          tar -czf release-assets/CowChord-Linux-x64.tar.gz -C release-assets/linux .
+          mv release-assets/ios/CowChord-iOS-unsigned.ipa release-assets/CowChord-iOS-unsigned.ipa
 
       - name: Create GitHub Release
         env:
@@ -219,10 +219,10 @@ jobs:
         run: |
           TAG="v1.0.${{ github.run_number }}"
           gh release create "$TAG" \
-            release-assets/Spellchord-Setup-x64.exe \
-            release-assets/Spellchord-Android.apk \
-            release-assets/Spellchord-Linux-x64.tar.gz \
-            release-assets/Spellchord-iOS-unsigned.ipa \
+            release-assets/CowChord-Setup-x64.exe \
+            release-assets/CowChord-Android.apk \
+            release-assets/CowChord-Linux-x64.tar.gz \
+            release-assets/CowChord-iOS-unsigned.ipa \
             --repo "${{ github.repository }}" \
-            --title "Spellchord $TAG" \
+            --title "CowChord $TAG" \
             --generate-notes

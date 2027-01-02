@@ -1,22 +1,20 @@
 [English](README.md) | [Español](README.es.md)
 
-# CowChord (Spellchord)
+# CowChord
 
-[![Release](https://img.shields.io/github/v/release/OmgItsThecow/Spellchord?style=flat-square)](https://github.com/OmgItsThecow/Spellchord/releases/latest)
+[![Release](https://img.shields.io/github/v/release/OmgItsThecow/CowChord?style=flat-square)](https://github.com/OmgItsThecow/CowChord/releases/latest)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=flat-square)](LICENSE)
 
 Cross-platform **Chord Progression, Voice Leading & Modal Interchange Explorer** for **Windows**, **Linux**, **Android**, and **iOS**, built with Flutter and deterministic MIDI-integer music theory algorithms (`0..127`).
 
-> Note: The app was renamed to **CowChord**; the repository and release artifact filenames currently use `Spellchord`.
-
 ## Download
 
-Get the latest pre-built binaries from [GitHub Releases](https://github.com/OmgItsThecow/Spellchord/releases/latest):
+Get the latest pre-built binaries from [GitHub Releases](https://github.com/OmgItsThecow/CowChord/releases/latest):
 
-- **Windows**: `Spellchord-Setup-x64.exe` (Inno Setup installer; portable build is also uploaded as a CI artifact)
-- **Linux**: `Spellchord-Linux-x64.tar.gz` (bundle with `install.sh`)
-- **Android**: `Spellchord-Android.apk` (release APK with R8 minification & resource shrinking)
-- **iOS**: `Spellchord-iOS-unsigned.ipa` (unsigned IPA)
+- **Windows**: `CowChord-Setup-x64.exe` (Inno Setup installer; portable build is also uploaded as a CI artifact)
+- **Linux**: `CowChord-Linux-x64.tar.gz` (bundle with `install.sh`)
+- **Android**: `CowChord-Android.apk` (release APK with R8 minification & resource shrinking)
+- **iOS**: `CowChord-iOS-unsigned.ipa` (unsigned IPA)
 
 ## Key Features
 

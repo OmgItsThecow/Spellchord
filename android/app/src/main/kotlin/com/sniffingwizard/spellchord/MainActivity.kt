@@ -60,7 +60,7 @@ class MainActivity : FlutterActivity() {
                         val apkFile = if (sourceFile.parentFile?.canonicalPath == cacheDir.canonicalPath) {
                             sourceFile
                         } else {
-                            val target = File(cacheDir, "Spellchord-Android.apk")
+                            val target = File(cacheDir, "CowChord-Android.apk")
                             sourceFile.copyTo(target, overwrite = true)
                             target
                         }

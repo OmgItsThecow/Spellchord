@@ -125,7 +125,7 @@ void main() {
         chordMidiNotes: const <List<int>>[
           <int>[50, 57, 61, 66],
         ],
-        suggestedName: 'Spellchord_Dmaj7/A',
+        suggestedName: 'CowChord_Dmaj7/A',
       );
       expect(tempFile.existsSync(), isTrue);
       expect(tempFile.path.endsWith('.mid'), isTrue);

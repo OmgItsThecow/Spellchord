@@ -29,7 +29,7 @@ class UpdateCheckerService {
   );
 
   static const String _latestReleaseApiUrl =
-      'https://api.github.com/repos/OmgItsThecow/Spellchord/releases/latest';
+      'https://api.github.com/repos/OmgItsThecow/CowChord/releases/latest';
 
   static const MethodChannel _androidChannel = MethodChannel(
     'com.sniffingwizard.spellchord/updater',
@@ -42,7 +42,7 @@ class UpdateCheckerService {
       final HttpClientRequest request = await client.getUrl(
         Uri.parse(_latestReleaseApiUrl),
       );
-      request.headers.set(HttpHeaders.userAgentHeader, 'Spellchord-App');
+      request.headers.set(HttpHeaders.userAgentHeader, 'CowChord-App');
       request.headers.set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
 
       final HttpClientResponse response = await request.close().timeout(
@@ -62,7 +62,7 @@ class UpdateCheckerService {
       final String tagName = (json['tag_name'] as String?) ?? 'v1.0.0';
       final String releasePageUrl =
           (json['html_url'] as String?) ??
-          'https://github.com/OmgItsThecow/Spellchord/releases/latest';
+          'https://github.com/OmgItsThecow/CowChord/releases/latest';
       final int latestBuild = parseBuildNumberFromTag(tagName);
 
       final List<dynamic> assets = (json['assets'] as List<dynamic>?) ?? <dynamic>[];
@@ -94,13 +94,13 @@ class UpdateCheckerService {
     String? expectedName;
     if (!kIsWeb) {
       if (Platform.isWindows) {
-        expectedName = 'Spellchord-Setup-x64.exe';
+        expectedName = 'CowChord-Setup-x64.exe';
       } else if (Platform.isAndroid) {
-        expectedName = 'Spellchord-Android.apk';
+        expectedName = 'CowChord-Android.apk';
       } else if (Platform.isIOS) {
-        expectedName = 'Spellchord-iOS-unsigned.ipa';
+        expectedName = 'CowChord-iOS-unsigned.ipa';
       } else if (Platform.isLinux) {
-        expectedName = 'Spellchord-Linux-x64.tar.gz';
+        expectedName = 'CowChord-Linux-x64.tar.gz';
       }
     }
 
@@ -154,7 +154,7 @@ class UpdateCheckerService {
       ..connectionTimeout = const Duration(seconds: 15);
     try {
       final HttpClientRequest request = await client.getUrl(Uri.parse(url));
-      request.headers.set(HttpHeaders.userAgentHeader, 'Spellchord-App');
+      request.headers.set(HttpHeaders.userAgentHeader, 'CowChord-App');
       final HttpClientResponse response = await request.close().timeout(
         const Duration(minutes: 2),
       );
@@ -163,10 +163,10 @@ class UpdateCheckerService {
       }
 
       final String fileName = Platform.isWindows
-          ? 'Spellchord-Setup-x64.exe'
+          ? 'CowChord-Setup-x64.exe'
           : Platform.isAndroid
-              ? 'Spellchord-Android.apk'
-              : 'Spellchord-Linux-x64.tar.gz';
+              ? 'CowChord-Android.apk'
+              : 'CowChord-Linux-x64.tar.gz';
 
       String targetDirPath = Directory.systemTemp.path;
       if (Platform.isAndroid) {
